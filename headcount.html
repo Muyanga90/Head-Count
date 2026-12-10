@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Head Count System – Ministry of Education, Zambia</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--tx:#1b2a1f;--mut:#667;--pri:#1a6b3a;--bad:#c62828;--ok:#2e7d32;--wn:#b26a00;--bd:#dde2dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121815;--card:#1c2620;--tx:#e8efe9;--mut:#9ab;--pri:#4caf75;--bad:#ef6a6a;--ok:#66bb6a;--wn:#ffb74d;--bd:#2d3a32}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header b{font-size:16px}main{max-width:900px;margin:auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}input,select,button{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);max-width:100%}
+button{background:var(--pri);color:#fff;border:0;cursor:pointer}button.s{background:var(--mut)}button.d{background:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.k{text-align:center;padding:8px;border:1px solid var(--bd);border-radius:8px}.k b{display:block;font-size:22px}
+.tbl{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+.t{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.miss{color:var(--bad);font-weight:600}.mut{color:var(--mut);font-size:13px}
+.warn{border-left:4px solid var(--wn);padding:6px 10px;background:var(--bg);font-size:13px;margin:8px 0}
+.pw{position:relative}.pw input{width:100%}.pw button{position:absolute;right:2px;top:2px;padding:6px;background:none;color:var(--mut)}
+.hero{min-height:80vh;display:flex;align-items:center;justify-content:center;padding:8px}.box{width:100%;max-width:400px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:22px;box-shadow:0 8px 28px rgba(0,0,0,.12)}.box h1{font-size:19px;margin:6px 0 0;text-align:center}.box .sub{text-align:center;color:var(--mut);font-size:13px;margin-bottom:14px}.crest{text-align:center;font-size:34px}.box input,.box select{width:100%}.box button.full{width:100%;padding:11px;margin-top:6px}.lnk{background:none!important;color:var(--pri)!important;padding:4px!important;font-size:13px}.ms{font-size:13px;min-height:18px;margin:4px 0}.ok{color:var(--ok)}.er{color:var(--bad)}.bar{height:5px;background:var(--bd);border-radius:3px;margin:4px 0}.bar i{display:block;height:5px;border-radius:3px;background:var(--bad);width:0}
+</style></head><body>
+<header><b>Head Count System · MoE Zambia</b><span id="who"></span></header>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL="https://azuygkdoglaeysrgbkgg.supabase.co";
+const SUPABASE_KEY="sb_publishable_Ml02NxwBuKETKChvX5jDow_OVkSGIUt";
+
+const ROLES=["Ministry of Education","Superuser","Provincial Education Office","DEBS","DESO","DRCC","General Inspection Officer","Human Resources Officer","ESO Special","Headteacher","Deputy Headteacher","Head of Department","Senior Teacher","Class Teacher","Subject Teacher","Teacher"];
+const DOCS=["TSC Form 1/TS Form 2","TS Form 3","Arrival Advice","Payslip 1","Payslip 2","Payslip 3","Transfer letter (or N/A)","Appointment letter","NRC","TCZ licence","Academic certificates","Professional qualifications"];
+const FIELDS=[["name","Full name"],["dob","Date of birth"],["gender","Gender"],["nrc","NRC number"],["tsn","Teaching Service no."],["tcz","TCZ licence no."],["phone","Main phone"],["nok","Next of kin"],["nokPhone","Next of kin phone"],["address","Physical address"]];
+
+let S={teachers:[],deps:[],audit:[],schools:[],me:null,tab:"home"},view="login",pend="",PEND=[];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const V=i=>($("#"+i)||{}).value?.trim()||"";
+const pol=p=>p.length>=8&&/[A-Z]/.test(p)&&/[0-9]/.test(p);
+const msg=(t,ok)=>{const m=$("#ms");if(m){m.className="ms "+(ok?"ok":"er");m.textContent=t}};
+const go=v=>{view=v;render()};
+const eye=i=>{const x=$("#"+i);if(x)x.type=x.type=="password"?"text":"password"};
+const tag=(s,c)=>`<span class="t" style="background:${c}">${s}</span>`;
+const missing=t=>FIELDS.filter(f=>!t[f[0]]).map(f=>f[1]).concat(DOCS.filter(d=>!(t.docs||[]).includes(d)));
+const status=t=>missing(t).length?"incomplete":"complete";
+const dup=t=>S.teachers.filter(x=>x!==t&&((x.nrc&&x.nrc===t.nrc)||(x.tsn&&x.tsn===t.tsn)));
+const openDep=tc=>S.deps.find(d=>d.tc==tc&&d.st!="cancelled");
+
+/* ---------- Supabase client ---------- */
+let SB=null;
+if(window.supabase&&SUPABASE_KEY){SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
+const rpc=async(n,a)=>{try{const{data,error}=await SB.rpc(n,a);return error?{error:error.message}:{data}}catch(e){return{error:String(e.message||e)}}};
+
+/* ---------- Rendering ---------- */
+function render(){
+const m=S.me;
+$("#who").innerHTML=m?`${m.n} (${ROLES[m.r-1]||"-"}) <button class="s" onclick="out()">Logout</button>`:"";
+$("#app").innerHTML=m?dash():auth()}
+
+const pwf=(id,ph,pr)=>`<div class="row pw"><input id="${id}" type="password" placeholder="${ph}" ${pr?`oninput="meter('${pr[0]}','${pr[1]}')"`:""}><button type="button" onclick="eye('${id}')">👁</button></div>`;
+const newpw=(a,b,l1,l2)=>pwf(a,l1,[a,b])+pwf(b,l2,[a,b])+`<div class="bar"><i id="bar"></i></div><div class="ms" id="mt"></div>`;
+function meter(a,b){const p=$("#"+a).value,q=$("#"+b).value,m=$("#mt");if(!m)return;
+const sc=[p.length>=8,/[A-Z]/.test(p),/[0-9]/.test(p),/[^A-Za-z0-9]/.test(p)].filter(Boolean).length;
+$("#bar").style.width=sc*25+"%";$("#bar").style.background=sc<3?"var(--bad)":sc<4?"var(--wn)":"var(--ok)";
+m.innerHTML=`<span class="${pol(p)?"ok":"er"}">${pol(p)?"✓":"✗"} 8+ characters, a capital letter, a number</span><br>`+(q?`<span class="${p===q?"ok":"er"}">${p===q?"✓ Passwords match":"✗ Passwords do not match"}</span>`:"")}
+
+function auth(){
+const T={
+login:["Sign in",`<div class="row"><input id="e" placeholder="Email" type="email"></div>${pwf("p","Password")}<button class="full" onclick="login2()">Sign in</button><div class="row" style="justify-content:space-between"><button class="lnk" onclick="go('forgot')">Forgot password?</button><button class="lnk" onclick="go('reg')">Create account</button></div>`],
+reg:["Create account",`<div class="row"><input id="n" placeholder="Full name"></div><div class="row"><input id="ph" placeholder="Phone number"></div><div class="row"><select id="r">${ROLES.map((r,i)=>i>1?`<option value="${i+1}">${r}</option>`:"").join("")}</select></div><div class="row"><input id="e" placeholder="Email" type="email"></div>${newpw("p","p2","New password","Confirm new password")}<button class="full" onclick="reg2()">Register</button><button class="lnk" onclick="go('login')">Back to sign in</button>`],
+verify:["Confirm your email",`<p class="mut">We sent a 6-digit code to <b>${esc(pend)}</b>.</p><div class="row"><input id="c" placeholder="6-digit code" inputmode="numeric"></div><button class="full" onclick="ver2()">Confirm email</button><button class="lnk" onclick="resend()">Resend code</button><button class="lnk" onclick="go('login')">Back</button>`],
+forgot:["Forgot password",`<p class="mut">Enter your email and we will send a reset code.</p><div class="row"><input id="e" placeholder="Email" type="email"></div><button class="full" onclick="forgot2()">Send reset code</button><button class="lnk" onclick="go('login')">Back</button>`],
+reset:["Reset password",`<p class="mut">Code sent to <b>${esc(pend)}</b>.</p><div class="row"><input id="c" placeholder="6-digit code" inputmode="numeric"></div>${newpw("p","p2","New password","Confirm new password")}<button class="full" onclick="reset2()">Set new password</button><button class="lnk" onclick="go('login')">Back</button>`]
+}[view]||[];
+const cfg=SB?"":`<div class="warn miss">Cannot connect: the Supabase script failed to load or the key is missing.</div>`;
+return `<div class="hero"><div class="box"><div class="crest">🏫</div><h1>Ministry of Education</h1><div class="sub">Republic of Zambia · Head Count System</div><h2>${T[0]}</h2>${cfg}<div class="ms" id="ms"></div>${T[1]}<div class="warn">Accountability: Headteachers and District Offices are responsible for the accuracy of records they approve.</div></div></div>`}
+
+function dash(){
+const r=S.me.r,tabs=[["home","Dashboard"]];
+if(r==2)tabs.push(["users","Access"]);
+if((r>=4&&r<=9)||r==1||r==2)tabs.push(["deploy","Deploy"]);
+if(r==10||r==11)tabs.push(["receive","Receive"]);
+if(r>=11||r==2)tabs.push(["profile","Profile"]);
+tabs.push(["pwd","Password"],["audit","Audit"]);
+if(!tabs.some(t=>t[0]==S.tab))S.tab="home";
+return `<div class="row">${tabs.map(t=>`<button class="${S.tab==t[0]?"":"s"}" onclick="S.tab='${t[0]}';render()">${t[1]}</button>`).join("")}</div>`+VIEWS[S.tab]()}
+
+const VIEWS={
+home(){const T=S.teachers,dups=T.filter(t=>dup(t).length).length,D=S.deps.filter(d=>d.st!="cancelled");
+return `<div class="card"><h2>Overview</h2><div class="grid">
+<div class="k"><b>${T.length}</b>Teachers</div><div class="k"><b>${D.filter(d=>d.st=="deployed").length}</b>Deployed, pending</div>
+<div class="k"><b>${D.filter(d=>d.st=="received").length}</b>Active (counted)</div><div class="k"><b class="miss">${T.filter(t=>status(t)=="incomplete").length}</b>Incomplete</div>
+<div class="k"><b class="miss">${dups}</b>Duplicates</div></div><div class="row"><button class="s" onclick="refresh()">Refresh</button></div></div>
+<div class="card"><h2>Teachers</h2><div class="tbl"><table><tr><th>Code</th><th>Name</th><th>School</th><th>Profile</th><th>Status</th></tr>
+${T.map(t=>{const d=openDep(t.tc);return `<tr><td>${esc(t.tc)}</td><td>${t.name||"-"}</td><td>${d?esc(d.school):"-"}</td><td>${status(t)=="complete"?tag("complete","var(--ok)"):tag("incomplete","var(--bad)")}</td><td>${dup(t).length?tag("duplicate","var(--bad)"):d?(d.st=="received"?tag("active","var(--ok)"):tag("deployed, not received","var(--wn)")):"registered"}</td></tr>`}).join("")||"<tr><td>No teachers yet</td></tr>"}</table></div></div>`},
+users(){
+const row=u=>`<div class="card" style="margin:6px 0"><div class="row"><b>${esc(u.full_name)}</b><span class="mut">${esc(u.email)}</span>${ROLES[u.role_id-1]||"-"} ${u.email_verified?"":tag("email unconfirmed","var(--wn)")} ${u.status!="pending"?tag(u.status,u.status=="accepted"?"var(--ok)":"var(--bad)"):""}</div>
+<div class="row"><select id="sc_${u.id}" onchange="fillSc('${u.id}')"><option value="">School (if any)</option>${S.schools.map(s=>`<option value="${esc(s.name)}" ${s.name==u.school?"selected":""}>${esc(s.name)}</option>`).join("")}</select><input id="di_${u.id}" placeholder="District" value="${esc(u.district||"")}"><input id="pr_${u.id}" placeholder="Province" value="${esc(u.province||"")}"></div>
+<div class="row"><button onclick="decA('${u.id}','accepted')">${u.status=="accepted"?"Save scope":"Accept"}</button>${u.status=="pending"?`<button class="d" onclick="decA('${u.id}','declined')">Decline</button>`:""}</div></div>`;
+const P=PEND.filter(u=>u.status=="pending"),O=PEND.filter(u=>u.status!="pending");
+return `<div class="card"><h2>Awaiting approval</h2><p class="mut">Set each person's scope when you accept: Provincial Office needs a province; DEBS/DESO/DRCC/GIO/HR/ESO need district and province; Headteacher, Deputy and teachers need a school.</p>${P.map(row).join("")||"<p class='mut'>None pending</p>"}<button class="s" onclick="loadPend()">Refresh</button></div>
+<div class="card"><h2>Other users</h2>${O.map(row).join("")||"<p class='mut'>None</p>"}</div>`},
+deploy(){const m=S.me,sc=S.schools.filter(s=>m.r>=4&&m.r<=9?s.district===m.d:true),O=S.deps.filter(d=>d.st!="cancelled");
+const free=S.teachers.filter(t=>!openDep(t.tc));
+return `<div class="card"><h2>Deploy teacher</h2>${m.r>=4&&m.r<=9&&!m.d?"<p class='miss'>Your district has not been assigned yet. Ask the Superuser.</p>":""}${free.length&&sc.length?`<div class="row"><select id="dt">${free.map(t=>`<option value="${esc(t.tc)}">${esc(t.tc)} · ${t.name||"-"}</option>`).join("")}</select><select id="ds">${sc.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("")}</select><input id="dd" type="date"></div><button onclick="deploy()">Deploy</button>`:"<p class='mut'>No undeployed teacher profiles or no schools in your scope.</p>"}</div>
+<div class="card"><h2>Open deployments</h2><div class="tbl"><table><tr><th>Code</th><th>School</th><th>Date</th><th>Status</th><th></th></tr>${O.map(d=>`<tr><td>${esc(d.tc)}</td><td>${esc(d.school)}</td><td>${esc(d.date)}</td><td>${d.st}</td><td><button class="d" onclick="cancelD('${esc(d.tc)}')">Cancel</button></td></tr>`).join("")||"<tr><td>None</td></tr>"}</table></div></div>`},
+receive(){const L=S.deps.filter(d=>d.st=="deployed"&&d.school===S.me.s);
+return `<div class="card"><h2>Confirm receipt (${esc(S.me.s||"no school assigned")})</h2><div class="warn">I confirm information is true. <label><input type="checkbox" id="ack"> I have read and understood the accountability notice.</label></div>
+${L.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc);if(!t)return "";return `<div class="row"><b>${t.name||"-"}</b> → ${esc(d.school)} ${status(t)=="incomplete"?`<span class="miss">Incomplete: ${missing(t).length} missing</span>`:`<input type="date" id="dr${esc(d.tc)}"><button onclick="recv('${esc(d.tc)}')">Confirm arrived</button>`}</div>`}).join("")||"<p class='mut'>Nothing pending.</p>"}</div>`},
+profile(){const t=S.teachers.find(t=>t.u==S.me.e)||{};
+return `<div class="card"><h2>Teacher profile ${t.tc?`· ${esc(t.tc)}`:""}</h2>
+${FIELDS.map(f=>`<div class="row"><input id="f_${f[0]}" placeholder="${f[1]}" value="${t[f[0]]||""}" style="width:100%"></div>`).join("")}
+<h2>Documents (tick uploaded)</h2>${DOCS.map(d=>`<label style="display:block"><input type="checkbox" class="dc" value="${d}" ${(t.docs||[]).includes(d)?"checked":""}> ${d}</label>`).join("")}
+<p class="mut">Three latest payslips are mandatory.</p>
+<div class="row"><button onclick="saveP()">Save profile</button></div>
+${t.tc?(missing(t).length?`<p class="miss">Incomplete – missing: ${missing(t).join(", ")}</p>`:`<p style="color:var(--ok)">Profile complete</p>`):""}</div>`},
+pwd(){return `<div class="card" style="max-width:400px"><h2>Change password</h2><div class="ms" id="ms"></div>${pwf("cp","Current password")}${newpw("p","p2","New password","Confirm new password")}<button onclick="chg()">Update password</button></div>`},
+audit(){return `<div class="card"><h2>Audit trail</h2><div class="tbl"><table><tr><th>When</th><th>Officer</th><th>Phone</th><th>Action</th></tr>${S.audit.slice(0,50).map(a=>`<tr><td>${a.at}</td><td>${a.u}</td><td>${a.ph}</td><td>${a.a} ${a.t}</td></tr>`).join("")}</table></div></div>`}
+};
+
+/* ---------- Data ---------- */
+async function load(){
+const[t,d,a,s]=await Promise.all([SB.from("teachers").select("*"),SB.from("deployments").select("*").order("created_at"),SB.from("hc_audit_log").select("*").order("at",{ascending:false}).limit(50),SB.from("schools").select("*").order("name")]);
+S.teachers=(t.data||[]).map(r=>({...Object.fromEntries(Object.entries(r.data||{}).map(([k,v])=>[k,esc(v)])),tc:r.tc,u:r.owner,docs:r.docs||[]}));
+S.deps=(d.data||[]).map(r=>({tc:r.tc,school:r.school,date:r.date,st:r.status,by:r.by_name,reported:r.reported}));
+S.audit=(a.data||[]).map(r=>({a:esc(r.action),t:esc(r.details),u:esc(r.officer_name||"-"),ph:esc(r.phone||"-"),at:new Date(r.at).toLocaleString()}));
+S.schools=s.data||[]}
+async function refresh(){await load();render()}
+
+async function enter(quiet){
+const{data:{user}}=await SB.auth.getUser();if(!user)return;
+const{data:p}=await SB.from("hc_profiles").select("*").eq("id",user.id).single();
+const bye=async m=>{await SB.auth.signOut();if(!quiet)msg(m)};
+if(!p)return bye("Account not found");
+if(p.status=="pending")return bye("Awaiting Superuser approval");
+if(p.status=="declined")return bye("Your request was declined");
+S.me={n:esc(p.full_name),e:p.id,r:p.role_id,ph:esc(p.phone||""),s:p.school,d:p.district,pr:p.province};S.tab="home";
+if(!quiet)await rpc("log_event",{act:"Login"});
+await load();if(S.me.r==2)await loadPend();else render()}
+
+async function reg2(){
+const b={name:V("n"),email:V("e"),phone:V("ph"),role_id:+V("r"),p:V("p")};
+if(!b.name||!b.email||!b.phone)return msg("Complete all fields");
+if(!pol(b.p))return msg("Password is too weak");
+if(b.p!==V("p2"))return msg("Passwords do not match");
+msg("Please wait…",1);
+const{error}=await SB.auth.signUp({email:b.email,password:b.p,options:{data:{full_name:b.name,phone:b.phone,role_id:b.role_id}}});
+if(error)return msg(error.message);pend=b.email;go("verify")}
+async function ver2(){
+const{error}=await SB.auth.verifyOtp({email:pend,token:V("c"),type:"signup"});
+if(error)return msg("Invalid or expired code");
+await SB.auth.signOut();view="login";render();msg("Email confirmed. Awaiting Superuser approval.",1)}
+async function resend(){const{error}=await SB.auth.resend({type:"signup",email:pend});msg(error?error.message:"New code sent",!error)}
+async function login2(){
+const{error}=await SB.auth.signInWithPassword({email:V("e"),password:V("p")});
+if(error){if(/not confirmed/i.test(error.message)){pend=V("e");return go("verify")}return msg("Invalid email or password")}
+await enter()}
+async function forgot2(){pend=V("e");if(!pend)return msg("Enter your email");await SB.auth.resetPasswordForEmail(pend);go("reset")}
+async function reset2(){
+if(!pol(V("p")))return msg("Password is too weak");
+if(V("p")!==V("p2"))return msg("Passwords do not match");
+const v=await SB.auth.verifyOtp({email:pend,token:V("c"),type:"recovery"});
+if(v.error)return msg("Invalid or expired code");
+const u=await SB.auth.updateUser({password:V("p")});if(u.error)return msg(u.error.message);
+await SB.auth.signOut();view="login";render();msg("Password updated. Please sign in.",1)}
+async function chg(){
+if(!pol(V("p")))return msg("Password is too weak");
+if(V("p")!==V("p2"))return msg("Passwords do not match");
+const{data:{user}}=await SB.auth.getUser();
+const r=await SB.auth.signInWithPassword({email:user.email,password:V("cp")});
+if(r.error)return msg("Current password is wrong");
+const u=await SB.auth.updateUser({password:V("p")});if(u.error)return msg(u.error.message);
+await rpc("log_event",{act:"Password changed"});msg("Password updated",1)}
+async function out(){
+await rpc("log_event",{act:"Logout"});await SB.auth.signOut();
+S.me=null;S.teachers=[];S.deps=[];S.audit=[];PEND=[];view="login";render()}
+async function loadPend(){
+const{data}=await SB.from("hc_profiles").select("*").gt("role_id",2).order("created_at",{ascending:false});
+PEND=data||[];render()}
+function fillSc(id){const s=S.schools.find(x=>x.name==$("#sc_"+id).value);if(s){$("#di_"+id).value=s.district;$("#pr_"+id).value=s.province}}
+async function decA(id,st){
+const r=await rpc("decide_user",{p_user:id,p_status:st,p_school:V("sc_"+id)||null,p_district:V("di_"+id)||null,p_province:V("pr_"+id)||null});
+if(r.error)alert(r.error);loadPend()}
+async function saveP(){
+const d={};FIELDS.forEach(f=>d[f[0]]=$("#f_"+f[0]).value.trim());
+const docs=[...document.querySelectorAll(".dc:checked")].map(x=>x.value);
+const r=await rpc("save_teacher",{p:d,p_docs:docs});if(r.error)return alert(r.error);
+if(r.data&&r.data.dup)alert("DUPLICATE ALERT: this NRC or Teaching Service number already exists. Alert sent to Ministry and District.");
+await load();render()}
+async function deploy(){
+const dt=$("#dd").value;if(!dt)return alert("Enter deployment date.");
+const r=await rpc("deploy_teacher",{p_tc:$("#dt").value,p_school:$("#ds").value,p_date:dt});
+if(r.error)return alert(r.error);await load();render()}
+async function cancelD(tc){
+if(!confirm("Cancel the deployment of "+tc+"?"))return;
+const r=await rpc("cancel_deployment",{p_tc:tc});if(r.error)return alert(r.error);await load();render()}
+async function recv(tc){
+if(!$("#ack").checked)return alert("Tick the accountability notice first.");
+const dt=$("#dr"+tc).value;if(!dt)return alert("Enter date teacher reported.");
+const r=await rpc("receive_teacher",{p_tc:tc,p_reported:dt});
+if(r.error)return alert(r.error);await load();render()}
+
+/* ---------- Start ---------- */
+setInterval(()=>{if(SB&&S.me&&["home","audit"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))load().then(render).catch(()=>{})},30000);
+window.addEventListener("unhandledrejection",e=>{console.error(e.reason);msg("Something went wrong. Check your connection and try again.")});
+render();
+if(SB){
+SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&S.me){S.me=null;render()}});
+SB.auth.getSession().then(({data})=>{if(data.session)enter(true)})}
+</script></body></html>
