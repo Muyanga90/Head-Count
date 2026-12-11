@@ -51,11 +51,14 @@ const SUPABASE_URL="https://azuygkdoglaeysrgbkgg.supabase.co";
 const SUPABASE_KEY="sb_publishable_Ml02NxwBuKETKChvX5jDow_OVkSGIUt";
 
 const ROLES=["Ministry of Education","Superuser","Provincial Education Office","DEBS","DESO","DRCC","General Inspection Officer","Human Resources Officer","ESO Special","Headteacher","Deputy Headteacher","Head of Department","Senior Teacher","Class Teacher","Subject Teacher","Teacher"];
+const ZAM={"Central":["Chibombo","Chisamba","Chitambo","Itezhi-Tezhi","Kabwe","Kapiri Mposhi","Luano","Mkushi","Mumbwa","Ngabwe","Serenje"],"Copperbelt":["Chililabombwe","Chingola","Kalulushi","Kitwe","Luanshya","Lufwanyama","Masaiti","Mpongwe","Mufulira","Ndola"],"Eastern":["Chadiza","Chasefu","Chipangali","Chipata","Kasenengwa","Katete","Lumezi","Lundazi","Lusangazi","Mambwe","Nyimba","Petauke","Sinda","Vubwi"],"Luapula":["Chembe","Chiengi","Chifunabuli","Chipili","Kawambwa","Lunga","Mansa","Milenge","Mwansabombwe","Mwense","Nchelenge","Samfya"],"Lusaka":["Chilanga","Chirundu","Chongwe","Kafue","Luangwa","Lusaka","Rufunsa","Shibuyunji"],"Muchinga":["Chama","Chinsali","Isoka","Kanchibiya","Lavushimanda","Mafinga","Mpika","Nakonde","Shiwang'andu"],"North-Western":["Chavuma","Ikelenge","Kabompo","Kalumbila","Kasempa","Manyinga","Mufumbwe","Mushindamo","Mwinilunga","Solwezi","Zambezi"],"Northern":["Chilubi","Kaputa","Kasama","Lunte","Lupososhi","Luwingu","Mbala","Mporokoso","Mpulungu","Mungwi","Nsama","Senga Hill"],"Southern":["Chikankata","Choma","Gwembe","Kalomo","Kazungula","Livingstone","Mazabuka","Monze","Namwala","Pemba","Siavonga","Sinazongwe","Zimba"],"Western":["Kalabo","Kaoma","Lukulu","Luampa","Limulunga","Mitete","Mongu","Mulobezi","Mwandi","Nalolo","Nkeyema","Senanga","Sesheke","Shangombo","Sikongo","Sioma"]};
+let LVA={},LVN={},LV={paternity:"Paternity leave",maternity:"Maternity leave",local:"Local leave",vacation:"Vacation leave",study:"Study leave",sick:"Sick leave",compassionate:"Compassionate leave"},LVD={paternity:"Birth notification or clinic card",maternity:"Medical certificate or antenatal card",local:"Letter giving the reason",vacation:"No document needed",study:"Admission letter and sponsor letter",sick:"Medical report or sick note",compassionate:"Supporting letter"};
+const LT={paternity:"Paternity",maternity:"Maternity",local:"Local",vacation:"Vacation",study:"Study"},LS={working:"Working",upcoming:"About to go on leave",on_leave:"On leave"};
 const DOCS=["TSC Form 1/TS Form 2","TS Form 3","Arrival Advice","Payslip 1","Payslip 2","Payslip 3","Transfer letter (or N/A)","Appointment letter","NRC","TCZ licence","Academic certificates","Professional qualifications"];
 const FIELDS=[["name","Full name"],["dob","Date of birth"],["gender","Gender"],["nrc","NRC number"],["tsn","Teaching Service no."],["tcz","TCZ licence no."],["phone","Main phone"],["nok","Next of kin"],["nokPhone","Next of kin phone"],["address","Physical address"]];
 
 const DEF={title:"Every teacher counted. Every learner served.",intro:"The Head Count System gives the Ministry of Education one trusted, live record of who teaches, where they teach, and whether they have arrived.",sig:"A school cannot teach with teachers who are only on paper. A true head count shows the real picture: who is in the classroom today, which schools are stretched, and where help is needed first.\n\nIt protects public money by making sure salaries follow real, verified teachers. It makes deployment fair by matching teachers to schools that need them most. It gives every officer, from the school to the Ministry, the same facts to plan with.\n\nBehind each number is a child waiting for a lesson. Counting teachers accurately is how we keep our promise to those children.",su:"The Superuser is the guardian of trust in this system. No officer can enter until a Superuser has verified who they are and set their province, district and school.\n\nYou decide who is accepted, you define the limits of every officer's authority, and you keep the audit trail honest. Every deployment, confirmation and correction can be traced back to a person you approved.\n\nWhen the Superuser acts with care, every figure the Ministry reports can be defended, and every teacher and learner is counted fairly.",images:[]};
-let S={ph:{},gate:false,ack:[],site:DEF,teachers:[],deps:[],audit:[],schools:[],me:null,tab:"home"},view="login",pend="",PEND=[],PERR="";
+let LVL=[],ARL=[],wfc="deceased",STFL=[],BEAT=null,S={lt:[],lv:[],arr:[],sps:[],supn:[],sp:null,wf:[],stf:[],pres:{},cnt:[],ph:{},gate:false,ack:[],site:DEF,teachers:[],deps:[],audit:[],schools:[],me:null,tab:"home"},view="login",pend="",PEND=[],PERR="";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const V=i=>($("#"+i)||{}).value?.trim()||"";
@@ -101,8 +104,16 @@ return `<div class="hero"><div class="box"><div class="crest">🏫</div><h1>Mini
 function dash(){
 const r=S.me.r,tabs=[["welcome","Welcome"],["home","Dashboard"]];
 if(r==2)tabs.push(["users","Access"]);
+if(owner())tabs.push(["supers","Superusers"]);
 if((r>=4&&r<=9)||r==1||r==2)tabs.push(["deploy","Deploy"]);
 if(r==10||r==11)tabs.push(["receive","Receive"]);
+if(true){const n=todo();tabs.push(["arrivals","Arrivals"+(n?` (${n})`:"")])}
+if(r<=2)tabs.push(["directory","Directory"]);
+if(r<=2)tabs.push(["officers","Officers online"]);
+if(r<=9)tabs.push(["schools","School types"]);
+{const n=lvTodo();tabs.push(["leave","Leave"+(n?` (${n})`:"")])}
+if(r<=11)tabs.push(["staffing","Staffing & leave"]);
+if(r<=11)tabs.push(["welfare","Deceased & medical"]);
 if(r<=11)tabs.push(["review","Review"]);
 if(r>=11||r==2)tabs.push(["profile","Profile"]);
 tabs.push(["pwd","Password"],["audit","Audit"]);
@@ -110,7 +121,7 @@ if(!tabs.some(t=>t[0]==S.tab))S.tab="home";
 return `<nav class="tabs">${tabs.map(t=>`<button class="${S.tab==t[0]?"on":""}" onclick="S.tab='${t[0]}';render();if(S.me.r==2&&['users','home'].includes(S.tab))loadPend()">${t[1]}</button>`).join("")}</nav>`+VIEWS[S.tab]()}
 
 const VIEWS={
-welcome(){const W=S.site,su=S.me.r==2,im=W.images||[],ed=S.editW&&su;
+welcome(){const W=S.site,su=can("can_welcome"),im=W.images||[],ed=S.editW&&su;
 const bg=im[0]?`background:linear-gradient(rgba(5,46,34,.78),rgba(5,46,34,.5)),url('${im[0]}') center/cover;`:"";
 const bar=su?`<div class="row" style="margin-top:14px">${ed?`<button onclick="saveW()">Save changes</button><button class="s" onclick="S.editW=false;render()">Cancel</button>`:`<button onclick="S.editW=true;render()">Edit text</button>`}${im.length<6?`<label class="fileb">Add picture<input type="file" accept="image/*" hidden onchange="addPic(this)"></label>`:"<span class='mut' style='color:#fff'>6 pictures is the maximum.</span>"}</div>`:"";
 const T=(k,rows)=>ed?`<textarea id="w_${k}" rows="${rows}">${esc(W[k])}</textarea>`:`<p>${esc(W[k])}</p>`;
@@ -118,11 +129,11 @@ return `<div class="banner wel" style="${bg}"><div>${ed?`<input id="w_title" val
 <div class="card sec"><h2>Why the head count matters</h2>${T("sig",9)}</div>
 <div class="card sec su"><h2>The Superuser: guardian of trust</h2>${ed?`<textarea id="w_su" rows="9">${esc(W.su)}</textarea>`:`<p>${esc(W.su)}</p>`}</div>
 ${im.length?`<div class="gal">${im.map((x,i)=>`<div><img src="${x}" alt="Gallery picture ${i+1}">${ed?`<button class="d" onclick="delPic(${i})">Remove</button>`:""}</div>`).join("")}</div>`:(su?"<p class='mut'>Use Add picture to make this page your own.</p>":"")}`},
-home(){const T=S.teachers,dups=T.filter(t=>dup(t).length).length,D=S.deps.filter(d=>d.st!="cancelled"),m=S.me;
+home(){const T=S.teachers.filter(tVis),dups=T.filter(t=>dup(t).length).length,D=S.deps.filter(d=>d.st!="cancelled"&&depVis(d)),m=S.me;
 const dep=D.filter(d=>d.st=="deployed").length,act=D.filter(d=>d.st=="received").length,inc=T.filter(t=>status(t)=="incomplete").length,und=Math.max(T.length-D.length,0);
 const pct=T.length?Math.round(act/T.length*100):0,PU=PEND.filter(u=>u.status=="pending"),h=new Date().getHours(),gr=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
 const w=n=>T.length?(n/T.length*100):0,K=(i,n,l,c)=>`<div class="kpi" style="--c:${c}"><i>${i}</i><b>${n}</b><span>${l}</span></div>`;
-return `<div class="banner"><div><div class="hi">${gr}, ${m.n.split(" ")[0]}</div><p>${new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p><span class="chip">${ROLES[m.r-1]||""}${m.r==2&&PU.length?` · ${PU.length} awaiting approval`:""}</span></div>
+return `<div class="banner"><div><div class="hi">${gr}, ${m.n.split(" ")[0]}</div><p>${new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p><span class="chip">${ROLES[m.r-1]||""} · ${scopeTxt(m)}${m.r==2&&PU.length?` · ${PU.length} awaiting approval`:""}</span></div>
 <div class="ringw"><div class="ring"><svg width="118" height="118" viewBox="0 0 118 118"><circle cx="59" cy="59" r="52" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="11"/><circle cx="59" cy="59" r="52" fill="none" stroke="#f2b84b" stroke-width="11" stroke-linecap="round" stroke-dasharray="${pct*3.267} 327"/></svg><b>${pct}%</b></div><span>of registered teachers are in post and counted</span></div></div>
 <div class="grid">${K("👩‍🏫",T.length,"Teachers","var(--pri)")}${K("🚌",dep,"Deployed, pending","var(--cu)")}${K("✅",act,"Active (counted)","var(--ok)")}${K("📝",inc,"Incomplete profiles","var(--wn)")}${K("⚠️",dups,"Duplicates","var(--bad)")}</div>
 <div class="cols"><div class="card"><h2>Deployment pipeline</h2><div class="pipe"><i style="width:${w(act)}%;background:var(--ok)"></i><i style="width:${w(dep)}%;background:var(--cu)"></i><i style="width:${w(und)}%;background:var(--bd)"></i></div>
@@ -130,34 +141,120 @@ return `<div class="banner"><div><div class="hi">${gr}, ${m.n.split(" ")[0]}</di
 ${m.r==2?`<div class="card"><h2>Awaiting your approval</h2>${PU.slice(0,4).map(u=>`<div class="row" style="justify-content:space-between"><span><b>${esc(u.full_name)}</b><br><span class="mut">${ROLES[u.role_id-1]||"-"}</span></span><button onclick="S.tab='users';render()">Review</button></div>`).join("")||"<p class='mut'>Everyone has been reviewed. Nothing is waiting.</p>"}</div>`:""}
 <div class="card"><h2>Recent activity</h2><div class="feed">${S.audit.slice(0,5).map(a=>`<div><u></u><span>${a.u}: ${a.a} ${a.t}<small>${a.at}</small></span></div>`).join("")||"<p class='mut'>No activity yet.</p>"}</div></div></div>
 <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Teachers</h2><button class="s" onclick="refresh()">Refresh</button></div><div class="tbl"><table><tr><th>Code</th><th>Name</th><th>School</th><th>Profile</th><th>Status</th></tr>
-${T.map(t=>{const d=openDep(t.tc);return `<tr><td>${esc(t.tc)}</td><td>${t.name||"-"}</td><td>${d?esc(d.school):"-"}</td><td>${status(t)=="complete"?tag("complete","var(--ok)"):tag("incomplete","var(--bad)")}</td><td>${dup(t).length?tag("duplicate","var(--bad)"):d?(d.st=="received"?tag("active","var(--ok)"):tag("deployed, not received","var(--wn)")):"registered"}</td></tr>`}).join("")||"<tr><td>No teachers yet. Teachers appear here once they save their profiles.</td></tr>"}</table></div></div>`},
+${T.map(t=>{const d=openDep(t.tc);return `<tr><td>${esc(t.tc)}</td><td>${t.name||"-"}</td><td>${offc(t.tc)?esc(offc(t.tc).school)+" "+tag("Ministry record","var(--ok)"):d?esc(d.school):"-"}</td><td>${status(t)=="complete"?tag("complete","var(--ok)"):tag("incomplete","var(--bad)")}</td><td>${dup(t).length?tag("duplicate","var(--bad)"):d?(d.st=="received"?tag("active","var(--ok)"):tag("deployed, not received","var(--wn)")):"registered"}</td></tr>`}).join("")||"<tr><td>No teachers yet. Teachers appear here once they save their profiles.</td></tr>"}</table></div></div>`},
 review(){const m=S.me;
-return `<div class="card"><h2>Document review</h2><p class="mut">${m.r==1?"You make the final decision on each teacher's documents.":"Tell us whether you received each teacher's documents. The Ministry makes the final decision."}</p></div>`+(S.teachers.map(t=>{const a=S.ack.filter(x=>x.tc==t.tc&&x.role_id!=1),d=decOf(t.tc),me=S.ack.find(x=>x.tc==t.tc&&x.officer==m.e),ms=missing(t);
-return `<div class="card"><div class="row" style="justify-content:space-between"><span><b>${t.name||"-"}</b> <span class="mut">${esc(t.tc)}</span></span>${d?tag(d.status=="accepted"?"Ministry accepted":"Ministry rejected",d.status=="accepted"?"var(--ok)":"var(--bad)"):tag("awaiting Ministry","var(--wn)")}</div>
+return `<div class="card"><h2>Document review</h2><p class="mut">${m.r==1?"You make the final decision on each teacher's documents.":"Tell us whether you received each teacher's documents. The Ministry makes the final decision."}</p></div>`+(S.teachers.filter(tVis).map(t=>{const a=S.ack.filter(x=>x.tc==t.tc&&x.role_id!=1),d=decOf(t.tc),me=S.ack.find(x=>x.tc==t.tc&&x.officer==m.e),ms=missing(t);
+return `<div class="card"><div class="row" style="justify-content:space-between"><span><b>${t.name||"-"}</b> <span class="mut">${esc(t.tc)}</span> ${offc(t.tc)?tag("Official: "+offc(t.tc).school,"var(--ok)"):""}</span>${d?tag(d.status=="accepted"?"Ministry accepted":"Ministry rejected",d.status=="accepted"?"var(--ok)":"var(--bad)"):tag("awaiting Ministry","var(--wn)")}</div>
 <div class="row">${(t.docs||[]).map(x=>`<button class="s" onclick="viewDoc('${t.u}',${DOCS.indexOf(x)})">${esc(x)}</button>`).join("")||"<span class='mut'>No documents uploaded yet.</span>"}</div>
 ${ms.length?`<p class="miss">Missing: ${ms.map(esc).join(", ")}</p>`:`<p class="ok">All required information is present.</p>`}
 <div class="row">${a.map(x=>tag(ROLES[x.role_id-1]+": "+(x.status=="received"?"received":"not received"),x.status=="received"?"var(--ok)":"var(--wn)")).join(" ")}</div>
-<div class="row"><input id="ak_${esc(t.tc)}" placeholder="${m.r==1?"Reason (required to reject)":"Note (optional)"}" value="${esc((me&&me.note)||"")}" style="flex:1;min-width:160px">${m.r==1?`<button onclick="ack('${esc(t.tc)}','accepted')">Accept</button><button class="d" onclick="ack('${esc(t.tc)}','rejected')">Reject</button>`:`<button onclick="ack('${esc(t.tc)}','received')">Received</button><button class="d" onclick="ack('${esc(t.tc)}','not_received')">Not received</button>`}</div></div>`}).join("")||"<div class='card mut'>No teacher profiles yet.</div>")},
+<div class="row"><input id="ak_${esc(t.tc)}" placeholder="${m.r==1?"Reason (required to reject)":"Note (optional)"}" value="${esc((me&&me.note)||"")}" style="flex:1;min-width:160px">${m.r==1?`<button onclick="ack('${esc(t.tc)}','accepted')">Accept</button><button class="d" onclick="ack('${esc(t.tc)}','rejected')">Reject</button>`:`<button onclick="ack('${esc(t.tc)}','received')">Received</button><button class="d" onclick="ack('${esc(t.tc)}','not_received')">Not received</button>`}${me?`<button class="s" onclick="undoAck('${esc(t.tc)}')">Undo my response</button>`:""}</div></div>`}).join("")||"<div class='card mut'>No teacher profiles yet.</div>")},
+schools(){const m=S.me,all=m.r<=2,ed=m.r==3,PR=all?Object.keys(ZAM):[m.pr];
+if(!all&&!ZAM[m.pr])return `<div class="card"><p class="miss">Your province is not set to a valid Zambian province. Ask the Superuser to set it.</p></div>`;
+const c=(p,d)=>S.cnt.find(x=>x.province==p&&x.district==d)||{};
+return `<div class="card"><h2>Schools by type</h2><p class="mut">${ed?"State how many Government (fully), Grant-aided and Community schools are in each district of your province, then save.":"Number of Government (fully), Grant-aided and Community schools."}</p></div>`+PR.map(p=>{const pi=Object.keys(ZAM).indexOf(p),Ds=ZAM[p].map((d,i)=>({d,i})).filter(x=>all||ed||x.d==m.d),sum=k=>Ds.reduce((a,x)=>a+(+c(p,x.d)[k]||0),0);
+return `<div class="card"><h2>${p} Province <span class="mut">· ${sum("govt")+sum("grant_aided")+sum("community")} schools</span></h2><div class="tbl"><table><tr><th>District</th><th>Government</th><th>Grant-aided</th><th>Community</th><th>Total</th></tr>${Ds.map(x=>{const r=c(p,x.d);return `<tr><td>${x.d}</td>${["govt","grant_aided","community"].map((k,ki)=>`<td>${ed?`<input id="c${pi}_${x.i}_${ki}" type="number" min="0" value="${r[k]||0}" style="width:84px">`:(r[k]||0)}</td>`).join("")}<td>${(+r.govt||0)+(+r.grant_aided||0)+(+r.community||0)}</td></tr>`}).join("")}<tr><th>Total</th><th>${sum("govt")}</th><th>${sum("grant_aided")}</th><th>${sum("community")}</th><th></th></tr></table></div>${ed?`<div class="row"><button onclick="saveCnt(${pi})">Save counts</button></div>`:""}</div>`}).join("")},
+officers(){const L=Object.values(S.pres).sort((a,b)=>onl(b.uid)-onl(a.uid)||new Date(b.last_seen)-new Date(a.last_seen));
+return `<div class="card"><h2>Who is online</h2><div class="row"><span class="t" style="background:var(--ok)">${L.filter(x=>onl(x.uid)).length} online</span><span class="t" style="background:var(--mut)">${L.filter(x=>!onl(x.uid)).length} offline</span></div><p class="mut">Status updates every minute. Offline shows the last time the person was active.</p></div>
+<div class="card"><div class="tbl"><table><tr><th></th><th>Name</th><th>Role</th><th>Status</th></tr>${L.map(x=>`<tr><td>${S.ph[x.uid]?`<img src="${S.ph[x.uid]}" alt="" style="width:36px;height:48px;object-fit:cover;border-radius:6px">`:""}</td><td>${esc(x.name)}</td><td>${ROLES[x.role_id-1]||"-"}</td><td>${pst(x.uid)}</td></tr>`).join("")||"<tr><td>Nobody has signed in yet.</td></tr>"}</table></div></div>`},
+staffing(){const m=S.me,ed=m.r==10||m.r==11;
+if(ed&&!m.s)return `<div class="card"><p class="miss">You have no school assigned yet. Ask the Superuser.</p></div>`;
+const nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
+let rows;
+if(ed){STFL=S.deps.filter(d=>d.st=="received"&&d.school===m.s).map(d=>S.teachers.find(t=>t.tc==d.tc)).filter(Boolean);rows=STFL.map(t=>S.stf.find(x=>x.tc==t.tc)||{tc:t.tc})}
+else rows=S.stf.filter(x=>{const k=S.schools.find(y=>y.name==x.school)||{};return inScope(k.province,k.district,x.school)});
+const on=rows.filter(r=>r.leave_status=="on_leave"),up=rows.filter(r=>r.leave_status=="upcoming"),per=rows.reduce((a,r)=>a+(+r.periods||0),0);
+const by=Object.entries(LT).map(([k,l])=>{const n=[...on,...up].filter(r=>r.leave_type==k).length;return n?tag(l+": "+n,"var(--cu)"):""}).join(" ");
+const K=(n,l,c)=>`<div class="kpi" style="--c:${c}"><b>${n}</b><span>${l}</span></div>`;
+const lv=r=>r.leave_status=="on_leave"?tag("On leave","var(--bad)"):r.leave_status=="upcoming"?tag("About to go on leave","var(--wn)"):tag("Working","var(--ok)");
+return `<div class="card"><h2>Staffing and leave${ed?` · ${esc(m.s)}`:""}</h2><p class="mut">${ed?"Record the subject and weekly periods for each teacher, and who is on or about to go on leave.":"Subjects, periods and leave across your area."}</p></div>
+<div class="grid">${K(rows.length,"Teachers recorded","var(--pri)")}${K(per,"Periods per week","var(--cu)")}${K(on.length,"On leave now","var(--bad)")}${K(up.length,"About to go on leave","var(--wn)")}</div>
+${by?`<div class="card"><h2>Leave by type</h2><div class="row">${by}</div></div>`:""}
+<div class="card"><div class="tbl"><table><tr><th>Teacher</th>${ed?"":"<th>School</th>"}<th>Subject</th><th>Periods</th><th>Status</th><th>Leave type</th><th>From</th><th>To</th>${ed?"<th></th>":""}</tr>
+${rows.map((r,i)=>ed?`<tr><td>${nm(r.tc)}</td><td><input id="sj${i}" value="${esc(r.subject||"")}" style="width:130px"></td><td><input id="pd${i}" type="number" min="0" max="60" value="${r.periods||0}" style="width:70px"></td><td><select id="ls${i}">${opts(LS,r.leave_status||"working")}</select></td><td><select id="lt${i}">${opts(LT,r.leave_type||"",1)}</select></td><td><input id="lf${i}" type="date" value="${r.leave_from||""}"></td><td><input id="le${i}" type="date" value="${r.leave_to||""}"></td><td><button onclick="saveStf(${i})">Save</button> ${r.school?`<button class="d" onclick="delStf(${i})">Delete</button>`:""}</td></tr>`:`<tr><td>${nm(r.tc)}</td><td>${esc(r.school)}</td><td>${esc(r.subject||"-")}</td><td>${r.periods||0}</td><td>${lv(r)}</td><td>${LT[r.leave_type]||"-"}</td><td>${esc(r.leave_from||"-")}</td><td>${esc(r.leave_to||"-")}</td></tr>`).join("")||"<tr><td>Nothing recorded yet.</td></tr>"}</table></div></div>`},
+welfare(){const m=S.me,ed=m.r==10||m.r==11;
+if(ed&&!m.s)return `<div class="card"><p class="miss">You have no school assigned yet. Ask the Superuser.</p></div>`;
+const rows=S.wf.filter(x=>{if(ed)return true;const k=S.schools.find(y=>y.name==x.school)||{};return inScope(k.province,k.district,x.school)});
+const CAT={deceased:"Deceased",medical:"Medically unable to teach"},nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
+const stt=x=>x=="approved"?tag("approved","var(--ok)"):x=="rejected"?tag("rejected","var(--bad)"):tag("awaiting approval","var(--wn)");
+const K=(n,l,c)=>`<div class="kpi" style="--c:${c}"><b>${n}</b><span>${l}</span></div>`;
+const sum=`<div class="grid">${K(rows.filter(r=>r.category=="deceased").length,"Deceased","var(--bad)")}${K(rows.filter(r=>r.category=="medical").length,"Unable to teach, medical","var(--wn)")}${K(rows.filter(r=>r.status=="submitted").length,"Awaiting approval","var(--cu)")}${K(rows.filter(r=>r.status=="approved").length,"Approved","var(--ok)")}</div>`;
+if(ed){const R=S.deps.filter(d=>d.st=="received"&&d.school===m.s).map(d=>S.teachers.find(t=>t.tc==d.tc)).filter(Boolean);
+return `<div class="card"><h2>Report a case</h2><div class="warn">Health details are confidential. Share only what the Ministry needs to act.</div><div class="row"><select id="wt">${R.map(t=>`<option value="${esc(t.tc)}">${t.name||esc(t.tc)}</option>`).join("")}</select><select id="wc"><option value="deceased">Deceased</option><option value="medical">Medically unable to teach, still on payroll</option></select><input id="wd" type="date"><select id="wp"><option value="yes">Still on payroll</option><option value="no">Removed from payroll</option></select></div>
+<div class="row"><textarea id="wn" rows="3" placeholder="Details: for a death, the circumstances; for a medical case, the condition and how long the teacher has been unable to teach" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx)"></textarea></div><button onclick="submitWf()">Submit to the portal</button></div>`+sum+
+`<div class="card"><h2>Submitted by your school</h2><div class="tbl"><table><tr><th>Teacher</th><th>Case</th><th>Date</th><th>Status</th><th>Note</th><th></th></tr>${rows.map(r=>`<tr><td>${nm(r.tc)}</td><td>${CAT[r.category]}</td><td>${esc(r.event_date)}</td><td>${stt(r.status)}</td><td>${esc(r.review_note||"")}</td><td>${r.status=="submitted"?`<button class="d" onclick="delWf('${r.id}')">Delete</button>`:""}</td></tr>`).join("")||"<tr><td>Nothing submitted yet.</td></tr>"}</table></div></div>`}
+const L=rows.filter(r=>r.category==wfc).map(r=>({...r,k:S.schools.find(y=>y.name==r.school)||{}})).sort((a,b)=>(a.k.province||"").localeCompare(b.k.province||"")||(a.k.district||"").localeCompare(b.k.district||"")||String(a.school).localeCompare(b.school));
+const bp={};L.forEach(r=>{const p=r.k.province||"Unknown";bp[p]=(bp[p]||0)+1});
+return `<div class="card"><h2>Deceased and medically unable to teach</h2><p class="mut">Reported by head teachers. Approve each case once it matches what is on the ground.</p><div class="row"><button class="${wfc=="deceased"?"":"s"}" onclick="wfc='deceased';render()">Deceased teachers</button><button class="${wfc=="medical"?"":"s"}" onclick="wfc='medical';render()">Medically unable, on payroll</button></div></div>`+sum+
+`<div class="card"><h2>${CAT[wfc]}</h2><div class="row">${Object.entries(bp).map(([p,n])=>tag(p+": "+n,"var(--pri)")).join(" ")}</div><div class="tbl"><table><tr><th>Province</th><th>District</th><th>School</th><th>Teacher</th><th>Date</th><th>Details</th><th>Payroll</th><th>Status</th><th></th></tr>
+${L.map(r=>`<tr><td>${esc(r.k.province||"-")}</td><td>${esc(r.k.district||"-")}</td><td>${esc(r.school)}</td><td>${nm(r.tc)}</td><td>${esc(r.event_date)}</td><td style="white-space:normal;min-width:180px">${esc(r.details)}</td><td>${r.on_payroll?tag("on payroll","var(--bad)"):"removed"}</td><td>${stt(r.status)}${r.review_note?`<br><span class="mut">${esc(r.review_note)}</span>`:""}</td><td>${m.r<=9&&(r.status=="submitted"||m.r==1)?`<button onclick="reviewWf('${r.id}','approved')">Approve</button> <button class="d" onclick="reviewWf('${r.id}','rejected')">Reject</button>`:""}${m.r==1?` <button class="d" onclick="delWf('${r.id}')">Delete</button>`:""}</td></tr>`).join("")||"<tr><td>No cases in your area.</td></tr>"}</table></div></div>`},
+supers(){const nm=id=>{const p=S.supn.find(x=>x.id==id)||{};return esc(p.full_name||"Unknown")+` <span class="mut">${esc(p.email||"")}</span>`};
+const cand=PEND.filter(u=>u.status=="accepted");
+return `<div class="card"><h2>Superusers</h2><p class="mut">You are the main Superuser. Only you can add, change or remove Superusers.</p>${S.sps.map(a=>`<div class="row" style="justify-content:space-between"><span><b>${nm(a.uid)}</b> ${a.is_owner?tag("main Superuser","var(--cu)"):""}</span>${a.is_owner?"":`<span class="row"><label><input type="checkbox" id="spa_${a.uid}" ${a.can_approve?"checked":""}> Approve users</label><label><input type="checkbox" id="spw_${a.uid}" ${a.can_welcome?"checked":""}> Edit welcome page</label><button onclick="setSuper('${a.uid}')">Save</button><button class="d" onclick="delSuper('${a.uid}')">Remove</button></span>`}</div>`).join("")}</div>
+<div class="card"><h2>Add a Superuser</h2>${cand.length?`<div class="row"><select id="ns">${cand.map(u=>`<option value="${u.id}">${esc(u.full_name)} · ${esc(u.email)}</option>`).join("")}</select><label><input type="checkbox" id="na" checked> Approve users</label><label><input type="checkbox" id="nw" checked> Edit welcome page</label><button onclick="addSuper()">Make Superuser</button></div>`:"<p class='mut'>Accept the person on the Access tab first. Accepted officers then appear here.</p>"}</div>`},
+arrivals(){const m=S.me,nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
+if(m.r>=11){const t=S.teachers.find(t=>t.u==m.e),d=t&&openDep(t.tc);
+if(!d)return `<div class="card"><h2>Arrival at your new station</h2><p class="mut">You have not been deployed yet. When the District Education Office deploys you, confirm your arrival here.</p></div>`;
+const a=arrOf(t.tc,d.school)||{};
+return `<div class="card"><h2>Arrival at your new station</h2><p>You have been deployed to <b>${esc(d.school)}</b>.</p>${a.teacher_at?"":`<div class="row"><input type="date" id="ar_dt"><button onclick="iArrived()">I have reported at this school</button></div><p class="mut">Your head teacher will then confirm you are physically there.</p>`}${a.teacher_at?track(a):""}</div>`}
+ARL=S.arr.filter(arrScope).sort((a,b)=>String(b.teacher_at).localeCompare(a.teacher_at));
+const L=ARL.map((a,i)=>({a,i})),N=L.filter(x=>arrNeed(x.a)),col=m.r==1?"ministry":m.r==3?"province":"district";
+const lab=m.r==1?"Update Ministry records":m.r==3?"Acknowledge: teacher has reported":"Approve: head teacher received this teacher";
+const row=x=>`<div class="card"><div class="row" style="justify-content:space-between"><span><b>${nm(x.a.tc)}</b> <span class="mut">${esc(x.a.tc)}</span> → ${esc(x.a.school)}</span>${x.a.reported_on?`<span class="mut">reported ${esc(x.a.reported_on)}</span>`:""}</div>${track(x.a)}${arrNeed(x.a)?`<div class="row"><button onclick="stepArr(${x.i},'${col}')">${lab}</button></div>`:""}</div>`;
+return `<div class="card"><h2>Teacher arrivals</h2><p class="mut">${m.r==10?"Confirm arrivals on the Receive tab. Progress through the district, province and Ministry shows here.":"Each arrival moves from the teacher, to the head teacher, the district, the province, then the Ministry, which updates the official record."}</p></div>`+
+(m.r!=10&&m.r<=9?`<div class="card"><h2>Needs your action (${N.length})</h2></div>${N.map(row).join("")||"<div class='card mut'>Nothing is waiting for you.</div>"}`:"")+
+`<div class="card"><h2>All arrivals in your area</h2></div>${L.map(row).join("")||"<div class='card mut'>No arrivals reported yet.</div>"}`},
+directory(){const ts=tc=>(offc(tc)||openDep(tc)||{}).school,by={};S.teachers.forEach(t=>{const sc=ts(t.tc);if(sc)(by[sc]=by[sc]||[]).push(t)});
+const un=S.teachers.filter(t=>!ts(t.tc)),P=[...new Set([...Object.keys(ZAM),...S.schools.map(s=>s.province).filter(Boolean)])];
+const K=(n,l,c)=>`<div class="kpi" style="--c:${c}"><b>${n}</b><span>${l}</span></div>`;
+const tl=a=>a.map(t=>`<div class="row" style="padding-left:14px"><span>${t.name||"-"}</span><span class="mut">${esc(t.tc)}</span>${status(t)=="complete"?tag("complete","var(--ok)"):tag("incomplete","var(--bad)")}</div>`).join("")||"<div class='mut' style='padding-left:14px'>No teachers recorded.</div>";
+const pc=p=>{const Ds=[...new Set([...(ZAM[p]||[]),...S.schools.filter(s=>s.province==p).map(s=>s.district).filter(Boolean)])];let nS=0,nT=0;
+const dh=Ds.map(d=>{const Sc=S.schools.filter(s=>s.province==p&&s.district==d),n=Sc.reduce((a,s)=>a+(by[s.name]||[]).length,0),c=S.cnt.find(x=>x.province==p&&x.district==d);nS+=Sc.length;nT+=n;
+return `<details style="margin:6px 0 6px 12px"><summary><b>${esc(d)}</b> <span class="mut">${Sc.length} schools · ${n} teachers${c?` · Govt ${c.govt} · Grant-aided ${c.grant_aided} · Community ${c.community}`:""}</span></summary>${Sc.map(s=>`<details style="margin:4px 0 4px 14px"><summary>${esc(s.name)} <span class="mut">${(by[s.name]||[]).length} teachers</span></summary>${tl(by[s.name]||[])}</details>`).join("")||"<div class='mut' style='padding-left:14px'>No schools listed.</div>"}</details>`}).join("");
+return `<details class="card"><summary><h2 style="display:inline">${esc(p)} Province</h2> <span class="mut">${Ds.length} districts · ${nS} schools · ${nT} teachers</span></summary>${dh}</details>`};
+const nd=P.reduce((a,p)=>a+new Set([...(ZAM[p]||[]),...S.schools.filter(s=>s.province==p).map(s=>s.district)]).size,0);
+return `<div class="grid">${K(P.length,"Provinces","var(--pri)")}${K(nd,"Districts","var(--cu)")}${K(S.schools.length,"Schools","var(--ok)")}${K(S.teachers.length,"Teachers","var(--wn)")}</div><p class="mut">Open a province, district or school to see what is inside.</p>`+P.map(pc).join("")+
+`<details class="card"><summary><h2 style="display:inline">Not yet deployed</h2> <span class="mut">${un.length} teachers</span></summary>${tl(un)}</details>`},
+leave(){const m=S.me,tdy=new Date().toISOString().slice(0,10),nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
+if(m.r==10&&!m.s)return `<div class="card"><p class="miss">You have no school assigned yet. Ask the Superuser.</p></div>`;
+const rows=S.lv.filter(l=>m.r>=11?l.applicant==m.e:m.r==10?l.school==m.s:arrScope(l));LVL=rows;const X=rows.map((l,i)=>({l,i}));
+const on=rows.filter(l=>l.status=="approved"&&l.start_date<=tdy&&tdy<=l.end_date).length,up=rows.filter(l=>l.status=="approved"&&l.start_date>tdy).length,wt=rows.filter(l=>l.status=="submitted"||l.status=="recommended").length;
+const K=(n,l,c)=>`<div class="kpi" style="--c:${c}"><b>${n}</b><span>${l}</span></div>`;
+const stt=l=>l.status=="approved"?(tdy<l.start_date?tag("approved · starts "+l.start_date,"var(--cu)"):tdy<=l.end_date?tag("on leave now","var(--bad)"):tag("completed","var(--mut)")):l.status=="declined"?tag("declined","var(--bad)"):l.status=="recommended"?tag("awaiting district","var(--wn)"):tag("awaiting head teacher","var(--wn)");
+const types=(nameA,sel)=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px">${Object.entries(LV).filter(([k])=>LVA[k]!==false||k==sel).map(([k,v])=>`<label style="display:flex;gap:6px;align-items:flex-start"><input type="radio" name="${nameA}" value="${k}" ${k==sel?"checked":""} onchange="lvPick('${k}')"><span>${v}<br><span class="mut">${LVD[k]||""}${LVN[k]?` · up to ${LVN[k]} days`:""}</span></span></label>`).join("")}</div>`;
+const R=m.r==10?S.deps.filter(d=>d.st=="received"&&d.school===m.s).map(d=>S.teachers.find(t=>t.tc==d.tc)).filter(Boolean):[];
+const form=h=>`<div class="card"><h2>${h?"Record leave for a teacher":"Apply for leave"}</h2>${h?`<div class="row"><select id="lv_t">${R.map(t=>`<option value="${esc(t.tc)}">${t.name||esc(t.tc)}</option>`).join("")}</select></div>`:""}<p class="mut">Tick the type of leave${h?" that applies":" you need"}.</p>${types("lvt","")}
+<div class="row" style="margin-top:10px"><label>Start date <input type="date" id="lv_s" oninput="lvPreview()"></label><label>Number of days <input type="number" id="lv_n" min="1" max="1095" style="width:90px" oninput="lvPreview()"></label></div><p id="lv_e" class="ok"></p>
+<div class="row"><input id="lv_r" placeholder="Reason" style="flex:1;min-width:200px"></div><div class="row"><label class="fileb">Attach documents<input type="file" id="lv_f" multiple hidden accept="image/*,.pdf" onchange="$('#lv_fn').textContent=this.files.length+' file(s) chosen'"></label><span id="lv_fn" class="mut">Up to 5 files, 5 MB each</span></div>
+<button onclick="submitLv(${h?1:0})">${h?"Record and send to district":"Submit to my head teacher"}</button></div>`;
+const act=(l,i)=>m.r==10&&l.status=="submitted"?`<p class="mut">Tick the leave type that applies:</p>${types("lt_"+l.id,l.leave_type)}<div class="row"><input id="ln${i}" placeholder="Note (required to decline)" style="flex:1;min-width:160px"><button onclick="lvStep(${i},'recommended','head')">Recommend</button><button class="d" onclick="lvStep(${i},'declined','head')">Decline</button></div>`:
+(m.r>=4&&m.r<=9&&l.status=="recommended")?`<div class="row"><input id="ln${i}" placeholder="Note (required to decline)" style="flex:1;min-width:160px"><button onclick="lvStep(${i},'approved','dist')">Approve</button><button class="d" onclick="lvStep(${i},'declined','dist')">Decline</button></div>`:
+(m.r>=11&&l.status=="submitted")?`<div class="row"><button class="d" onclick="lvWithdraw(${i})">Withdraw</button></div>`:"";
+const card=x=>{const l=x.l;return `<div class="card"><div class="row" style="justify-content:space-between"><span><b>${nm(l.tc)}</b> <span class="mut">${esc(l.tc)} · ${esc(l.school)}</span></span>${stt(l)}</div><p><b>${LV[l.leave_type]||esc(l.leave_type)}</b><br>${esc(l.start_date)} to ${esc(l.end_date)} · ${l.days} day${l.days>1?"s":""} · resumes ${addDays(l.end_date,2)}</p>${l.reason?`<p class="mut">${esc(l.reason)}</p>`:""}<div class="row">${(l.docs||[]).map((d,j)=>`<button class="s" onclick="viewLv(${x.i},${j})">${esc(d.n)}</button>`).join("")||"<span class='mut'>No documents attached.</span>"}</div>${l.head_note?`<p class="mut">Head teacher: ${esc(l.head_note)}</p>`:""}${l.district_note?`<p class="mut">District: ${esc(l.district_note)}</p>`:""}${act(l,x.i)}</div>`};
+const need=X.filter(x=>m.r==10?x.l.status=="submitted":(m.r>=4&&m.r<=9)?x.l.status=="recommended":false);
+return `<div class="card"><h2>Leave</h2><p class="mut">Apply, attach documents and track approval online. The application goes to the head teacher, then to the district education office.</p></div><div class="grid">${K(on,"On leave now","var(--bad)")}${K(up,"Approved, starting soon","var(--cu)")}${K(wt,"Awaiting approval","var(--wn)")}</div>`+
+(m.r>=11?form(0):m.r==10?form(1):"")+(need.length?`<div class="card"><h2>Needs your action (${need.length})</h2></div>${need.map(card).join("")}`:"")+
+`<div class="card"><h2>${m.r>=11?"My applications":"All leave applications"}</h2></div>${X.map(card).join("")||"<div class='card mut'>No leave applications yet.</div>"}${m.r<=2?ltManage():""}`},
 users(){
-const row=u=>`<div class="card" style="margin:6px 0"><div class="row">${S.ph[u.id]?`<img src="${S.ph[u.id]}" alt="" style="width:44px;height:58px;object-fit:cover;border-radius:8px">`:u.status=="accepted"?tag("no photo yet","var(--bad)"):""}<b>${esc(u.full_name)}</b><span class="mut">${esc(u.email)}</span>${ROLES[u.role_id-1]||"-"} ${u.email_verified?"":tag("email unconfirmed","var(--wn)")} ${u.status!="pending"?tag(u.status,u.status=="accepted"?"var(--ok)":"var(--bad)"):""}</div>
-<div class="row"><select id="sc_${u.id}" onchange="fillSc('${u.id}')"><option value="">School (if any)</option>${S.schools.map(s=>`<option value="${esc(s.name)}" ${s.name==u.school?"selected":""}>${esc(s.name)}</option>`).join("")}</select><input id="di_${u.id}" placeholder="District" value="${esc(u.district||"")}"><input id="pr_${u.id}" placeholder="Province" value="${esc(u.province||"")}"></div>
+const row=u=>`<div class="card" style="margin:6px 0"><div class="row">${S.ph[u.id]?`<img src="${S.ph[u.id]}" alt="" style="width:44px;height:58px;object-fit:cover;border-radius:8px">`:u.status=="accepted"?tag("no photo yet","var(--bad)"):""}<b>${esc(u.full_name)}</b>${pst(u.id)}<span class="mut">${esc(u.email)}</span>${ROLES[u.role_id-1]||"-"} ${u.email_verified?"":tag("email unconfirmed","var(--wn)")} ${u.status!="pending"?tag(u.status,u.status=="accepted"?"var(--ok)":"var(--bad)"):""}</div>
+<div class="row"><select id="sc_${u.id}" onchange="fillSc('${u.id}')"><option value="">School (if any)</option>${S.schools.map(s=>`<option value="${esc(s.name)}" ${s.name==u.school?"selected":""}>${esc(s.name)}</option>`).join("")}</select>${GEO(u)}</div>
 <div class="row"><button onclick="decA('${u.id}','accepted')">${u.status=="accepted"?"Save scope":"Accept"}</button>${u.status=="pending"?`<button class="d" onclick="decA('${u.id}','declined')">Decline</button>`:""}</div></div>`;
 const P=PEND.filter(u=>u.status=="pending"),O=PEND.filter(u=>u.status!="pending");
 return `<div class="card"><h2>Awaiting approval</h2>${PERR?`<p class="miss">Could not load requests: ${esc(PERR)}</p>`:""}<p class="mut">Set each person's scope when you accept: Provincial Office needs a province; DEBS/DESO/DRCC/GIO/HR/ESO need district and province; Headteacher, Deputy and teachers need a school.</p>${P.map(row).join("")||"<p class='mut'>None pending</p>"}<button class="s" onclick="loadPend()">Refresh</button></div>
 <div class="card"><h2>Other users</h2>${O.map(row).join("")||"<p class='mut'>None</p>"}</div>`},
-deploy(){const m=S.me,sc=S.schools.filter(s=>m.r>=4&&m.r<=9?s.district===m.d:true),O=S.deps.filter(d=>d.st!="cancelled");
+deploy(){const m=S.me,sc=S.schools.filter(s=>inScope(s.province,s.district,s.name)),O=S.deps.filter(d=>d.st!="cancelled"&&depVis(d));
 const free=S.teachers.filter(t=>!openDep(t.tc));
 return `<div class="card"><h2>Deploy teacher</h2>${m.r>=4&&m.r<=9&&!m.d?"<p class='miss'>Your district has not been assigned yet. Ask the Superuser.</p>":""}${free.length&&sc.length?`<div class="row"><select id="dt">${free.map(t=>`<option value="${esc(t.tc)}">${esc(t.tc)} · ${t.name||"-"}</option>`).join("")}</select><select id="ds">${sc.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("")}</select><input id="dd" type="date"></div><button onclick="deploy()">Deploy</button>`:"<p class='mut'>No undeployed teacher profiles or no schools in your scope.</p>"}</div>
 <div class="card"><h2>Open deployments</h2><div class="tbl"><table><tr><th>Code</th><th>School</th><th>Date</th><th>Status</th><th></th></tr>${O.map(d=>`<tr><td>${esc(d.tc)}</td><td>${esc(d.school)}</td><td>${esc(d.date)}</td><td>${d.st}</td><td><button class="d" onclick="cancelD('${esc(d.tc)}')">Cancel</button></td></tr>`).join("")||"<tr><td>None</td></tr>"}</table></div></div>`},
-receive(){const L=S.deps.filter(d=>d.st=="deployed"&&d.school===S.me.s);
+receive(){const L=S.deps.filter(d=>d.st=="deployed"&&d.school===S.me.s&&(arrOf(d.tc,d.school)||{}).teacher_at);
 return `<div class="card"><h2>Confirm receipt (${esc(S.me.s||"no school assigned")})</h2><div class="warn">I confirm information is true. <label><input type="checkbox" id="ack"> I have read and understood the accountability notice.</label></div>
-${L.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc);if(!t)return "";return `<div class="row"><b>${t.name||"-"}</b> → ${esc(d.school)} ${status(t)=="incomplete"?`<span class="miss">Incomplete: ${missing(t).length} missing</span>`:`<input type="date" id="dr${esc(d.tc)}"><button onclick="recv('${esc(d.tc)}')">Confirm arrived</button>`}</div>`}).join("")||"<p class='mut'>Nothing pending.</p>"}</div>`},
+${L.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc);if(!t)return "";return `<div class="row"><b>${t.name||"-"}</b> → ${esc(d.school)} ${status(t)=="incomplete"?`<span class="miss">Incomplete: ${missing(t).length} missing</span>`:`<input type="date" id="dr${esc(d.tc)}"><button onclick="recv('${esc(d.tc)}')">Confirm arrived</button>`}</div>`}).join("")||"<p class='mut'>Nothing pending. A teacher must first confirm on their own portal that they have arrived, then you confirm they are physically at the school.</p>"}</div>`},
 profile(){const t=S.teachers.find(t=>t.u==S.me.e)||{};
 return banner(t)+`<div class="card"><h2>Teacher profile ${t.tc?`· ${esc(t.tc)}`:""}</h2>
 ${FIELDS.map(f=>`<div class="row"><input id="f_${f[0]}" placeholder="${f[1]}" value="${t[f[0]]||""}" style="width:100%"></div>`).join("")}
-<h2>Documents (upload a PDF or photo, max 5 MB each)</h2>${DOCS.map((d,i)=>`<div class="row"><input type="checkbox" class="dc" value="${d}" onclick="return false" ${(t.docs||[]).includes(d)?"checked":""}><span style="flex:1;min-width:150px">${d}</span><label class="fileb" style="padding:6px 12px">${(t.docs||[]).includes(d)?"Replace":"Upload"}<input type="file" hidden accept="image/*,.pdf" onchange="upDoc(${i},this)"></label>${(t.docs||[]).includes(d)?`<button class="s" onclick="viewDoc('${S.me.e}',${i})">View</button>`:""}</div>`).join("")}
+<h2>Documents (upload a PDF or photo, max 5 MB each)</h2>${DOCS.map((d,i)=>`<div class="row"><input type="checkbox" class="dc" value="${d}" onclick="return false" ${(t.docs||[]).includes(d)?"checked":""}><span style="flex:1;min-width:150px">${d}</span><label class="fileb" style="padding:6px 12px">${(t.docs||[]).includes(d)?"Replace":"Upload"}<input type="file" hidden accept="image/*,.pdf" onchange="upDoc(${i},this)"></label>${(t.docs||[]).includes(d)?`<button class="s" onclick="viewDoc('${S.me.e}',${i})">View</button><button class="d" onclick="delDoc(${i})">Delete</button>`:""}</div>`).join("")}
 <p class="mut">Three latest payslips are mandatory.</p>
-<div class="row"><button onclick="saveP()">Save profile</button></div>
+<div class="row"><button onclick="saveP()">Save profile</button> ${t.tc?`<button class="d" onclick="delProfile()">Delete my profile</button>`:""}</div>
 ${t.tc?(missing(t).length?`<p class="miss">Incomplete – missing: ${missing(t).join(", ")}</p>`:`<p style="color:var(--ok)">Profile complete</p>`):""}</div>`},
 pwd(){return `<div class="card" style="max-width:400px"><h2>Change password</h2><div class="ms" id="ms"></div>${pwf("cp","Current password")}${newpw("p","p2","New password","Confirm new password")}<button onclick="chg()">Update password</button></div>`},
 audit(){return `<div class="card"><h2>Audit trail</h2><div class="tbl"><table><tr><th>When</th><th>Officer</th><th>Phone</th><th>Action</th></tr>${S.audit.slice(0,50).map(a=>`<tr><td>${a.at}</td><td>${a.u}</td><td>${a.ph}</td><td>${a.a} ${a.t}</td></tr>`).join("")}</table></div></div>`}
@@ -170,7 +267,10 @@ S.teachers=(t.data||[]).map(r=>({...Object.fromEntries(Object.entries(r.data||{}
 S.deps=(d.data||[]).map(r=>({tc:r.tc,school:r.school,date:r.date,st:r.status,by:r.by_name,reported:r.reported}));
 S.audit=(a.data||[]).map(r=>({a:esc(r.action),t:esc(r.details),u:esc(r.officer_name||"-"),ph:esc(r.phone||"-"),at:new Date(r.at).toLocaleString()}));
 S.schools=s.data||[];
-const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[]}
+const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[];const cn=await SB.from("hc_school_counts").select("*");S.cnt=cn.data||[];const sf=await SB.from("hc_staffing").select("*");S.stf=sf.data||[];const wf=await SB.from("hc_welfare").select("*");S.wf=wf.data||[];const ar=await SB.from("hc_arrival").select("*");S.arr=ar.data||[];const lv=await SB.from("hc_leave").select("*").order("created_at",{ascending:false});S.lv=lv.data||[];const lt=await SB.from("hc_leave_types").select("*").order("created_at");S.lt=lt.data||[];applyLT();
+if(S.me.r==2){const sp=await SB.from("hc_super").select("*");S.sps=sp.data||[];S.sp=S.sps.find(x=>x.uid==S.me.e)||null;const sn=await SB.from("hc_profiles").select("id,full_name,email").eq("role_id",2);S.supn=sn.data||[]}
+const pr=await SB.from("hc_presence").select("*");S.pres=Object.fromEntries((pr.data||[]).map(x=>[x.uid,x]));
+if(S.me.r<=2)await Promise.all(Object.keys(S.pres).filter(u=>!S.ph[u]).map(async u=>{const r=await SB.storage.from("hc-docs").createSignedUrl(u+"/photo",3600);if(r.data)S.ph[u]=r.data.signedUrl}))}
 async function refresh(){await load();render()}
 
 async function enter(quiet){
@@ -180,7 +280,7 @@ const bye=async m=>{await SB.auth.signOut();if(!quiet)msg(m)};
 if(!p)return bye("Account not found");
 if(p.status=="pending")return bye("Awaiting Superuser approval");
 if(p.status=="declined")return bye("Your request was declined");
-S.me={n:esc(p.full_name),e:p.id,r:p.role_id,ph:esc(p.phone||""),s:p.school,d:p.district,pr:p.province};S.tab="welcome";{const ph=await myPhoto();S.gate=S.me.r!=1&&!ph}
+S.me={n:esc(p.full_name),e:p.id,r:p.role_id,ph:esc(p.phone||""),s:p.school,d:p.district,pr:p.province};S.tab="welcome";{const ph=await myPhoto();S.gate=S.me.r!=1&&!ph;beat(true);clearInterval(BEAT);BEAT=setInterval(()=>beat(true),60000)}
 if(!quiet)await rpc("log_event",{act:"Login"});
 await load();if(S.me.r==2)await loadPend();else render()}
 
@@ -218,15 +318,16 @@ if(r.error)return msg("Current password is wrong");
 const u=await SB.auth.updateUser({password:V("p")});if(u.error)return msg(u.error.message);
 await rpc("log_event",{act:"Password changed"});msg("Password updated",1)}
 async function out(){
-await rpc("log_event",{act:"Logout"});await SB.auth.signOut();
+await rpc("log_event",{act:"Logout"});clearInterval(BEAT);await beat(false);await SB.auth.signOut();
 S.me=null;S.teachers=[];S.deps=[];S.audit=[];PEND=[];view="login";render()}
 async function loadPend(){
 const{data,error}=await SB.from("hc_profiles").select("*").gt("role_id",2).order("created_at",{ascending:false});
 PERR=error?error.message:"";if(error)console.error(error);PEND=data||[];
 await Promise.all(PEND.map(async u=>{const r=await SB.storage.from("hc-docs").createSignedUrl(u.id+"/photo",3600);if(r.data)S.ph[u.id]=r.data.signedUrl}));render()}
-function fillSc(id){const s=S.schools.find(x=>x.name==$("#sc_"+id).value);if(s){$("#di_"+id).value=s.district;$("#pr_"+id).value=s.province}}
+function fillSc(id){const s=S.schools.find(x=>x.name==$("#sc_"+id).value);if(s){$("#pr_"+id).value=s.province;fillDi(id,s.district)}}
 async function decA(id,st){
-const r=await rpc("decide_user",{p_user:id,p_status:st,p_school:V("sc_"+id)||null,p_district:V("di_"+id)||null,p_province:V("pr_"+id)||null});
+if(!can("can_approve"))return alert("You do not have permission to approve or decline users.");
+const r=await rpc("hc_decide_user",{p_user:id,p_status:st,p_school:V("sc_"+id)||null,p_district:V("di_"+id)||null,p_province:V("pr_"+id)||null});
 if(r.error)alert(r.error);loadPend()}
 async function saveP(){
 const d={};FIELDS.forEach(f=>d[f[0]]=$("#f_"+f[0]).value.trim());
@@ -245,16 +346,106 @@ async function recv(tc){
 if(!$("#ack").checked)return alert("Tick the accountability notice first.");
 const dt=$("#dr"+tc).value;if(!dt)return alert("Enter date teacher reported.");
 const r=await rpc("receive_teacher",{p_tc:tc,p_reported:dt});
-if(r.error)return alert(r.error);await load();render()}
+if(r.error)return alert(r.error);await SB.from("hc_arrival").update({head_at:new Date().toISOString(),head_by:S.me.e,reported_on:dt}).eq("tc",tc).eq("school",S.me.s);await load();render()}
 
 async function saveSite(){const{error}=await SB.from("hc_site").upsert({k:"welcome",v:S.site,updated_at:new Date().toISOString()});if(error)alert("Could not save: "+error.message);render()}
 async function saveW(){["title","intro","sig","su"].forEach(k=>{const e=$("#w_"+k);if(e)S.site[k]=e.value});S.editW=false;await saveSite()}
 function addPic(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);S.site.images=[...(S.site.images||[]),c.toDataURL("image/jpeg",.78)];saveSite()};im.src=r.result};r.readAsDataURL(f)}
 function delPic(i){if(!confirm("Remove this picture?"))return;S.site.images.splice(i,1);saveSite()}
 
+const inScope=(p,d,sc)=>{const m=S.me;if(m.r<=2)return true;if(m.r==3)return p===m.pr;if(m.r<=9)return d===m.d;return sc===m.s};
+const depVis=d=>{const k=S.schools.find(x=>x.name==d.school)||{};return inScope(k.province,k.district,d.school)};
+const tVis=t=>{if(S.me.r<=2||t.u==S.me.e)return true;const d=openDep(t.tc);return d?depVis(d):false};
+const scopeTxt=m=>m.r<=2?"All provinces":m.r==3?(m.pr||"No province set"):m.r<=9?[m.d,m.pr].filter(Boolean).join(", ")||"No district set":(m.s||"No school set");
+const GEO=u=>`<select id="pr_${u.id}" onchange="fillDi('${u.id}')"><option value="">Province</option>${Object.keys(ZAM).map(p=>`<option ${p==u.province?"selected":""}>${p}</option>`).join("")}</select><select id="di_${u.id}"><option value="">District</option>${(ZAM[u.province]||[]).map(d=>`<option ${d==u.district?"selected":""}>${d}</option>`).join("")}</select>`;
+function fillDi(id,d){const p=V("pr_"+id);$("#di_"+id).innerHTML=`<option value="">District</option>`+(ZAM[p]||[]).map(x=>`<option ${x==d?"selected":""}>${x}</option>`).join("")}
+async function saveCnt(pi){const p=Object.keys(ZAM)[pi],n=(d,k)=>Math.max(0,+$("#c"+pi+"_"+d+"_"+k).value||0);
+const rows=ZAM[p].map((d,i)=>({province:p,district:d,govt:n(i,0),grant_aided:n(i,1),community:n(i,2),updated_by:S.me.e,updated_at:new Date().toISOString()}));
+const{error}=await SB.from("hc_school_counts").upsert(rows,{onConflict:"province,district"});if(error)return alert(error.message);await load();render();alert("School counts saved.")}
+const onl=u=>{const p=S.pres[u];return !!(p&&p.online&&Date.now()-new Date(p.last_seen)<150000)};
+const pst=u=>onl(u)?tag("● online","var(--ok)"):tag("offline · "+(S.pres[u]?new Date(S.pres[u].last_seen).toLocaleString():"never signed in"),"var(--mut)");
+async function beat(on){if(!SB||!S.me)return;try{await SB.from("hc_presence").upsert({uid:S.me.e,name:S.me.n,role_id:S.me.r,online:on,last_seen:new Date().toISOString()})}catch(e){}}
+addEventListener("pagehide",()=>{if(S.me)beat(false)});
+const opts=(o,v,b)=>(b?`<option value="">Type</option>`:"")+Object.entries(o).map(([k,l])=>`<option value="${k}" ${k==v?"selected":""}>${l}</option>`).join("");
+async function saveStf(i){const t=STFL[i],ls=V("ls"+i),lt=V("lt"+i),f=V("lf"+i);
+if(ls!="working"&&!lt)return alert("Choose the type of leave.");if(ls!="working"&&!f)return alert("Enter the leave start date.");
+const w=ls=="working",{error}=await SB.from("hc_staffing").upsert({tc:t.tc,school:S.me.s,subject:V("sj"+i),periods:Math.max(0,+V("pd"+i)||0),leave_status:ls,leave_type:w?null:lt,leave_from:w?null:f,leave_to:w?null:(V("le"+i)||null),updated_by:S.me.e,updated_at:new Date().toISOString()});
+if(error)return alert(error.message);await load();render()}
+async function submitWf(){const tc=V("wt"),c=V("wc"),d=V("wd"),n=V("wn");
+if(!tc||!d||!n)return alert("Choose the teacher, enter the date and give the details.");
+const{error}=await SB.from("hc_welfare").insert({tc,school:S.me.s,category:c,event_date:d,on_payroll:V("wp")=="yes",details:n});
+if(error)return alert(/duplicate/i.test(error.message)?"This case has already been submitted for this teacher.":error.message);await load();render();alert("Submitted. Your seniors can now see and approve it.")}
+async function reviewWf(id,st){let n=null;if(st=="rejected"){n=prompt("Reason for rejecting:");if(!n)return}
+const{error}=await SB.from("hc_welfare").update({status:st,reviewed_by:S.me.e,reviewed_role:S.me.r,review_note:n,reviewed_at:new Date().toISOString()}).eq("id",id);
+if(error)return alert(error.message);await load();render()}
+const can=k=>S.me&&S.me.r==2&&(!S.sp||!!S.sp[k]);
+const owner=()=>!!(S.me&&S.me.r==2&&S.sp&&S.sp.is_owner);
+async function supCall(fn,a,ok){const r=await rpc(fn,a);if(r.error)return alert(r.error);await loadPend();await load();render();if(ok)alert(ok)}
+function addSuper(){const id=V("ns");if(!id)return alert("Choose a user.");if(!confirm("Make this person a Superuser?"))return;supCall("hc_add_super",{p_user:id,p_approve:$("#na").checked,p_welcome:$("#nw").checked},"Superuser added.")}
+function setSuper(id){supCall("hc_set_super",{p_user:id,p_approve:$("#spa_"+id).checked,p_welcome:$("#spw_"+id).checked},"Permissions saved.")}
+function delSuper(id){if(!confirm("Remove this Superuser? They lose all access and are locked out of the system."))return;supCall("hc_remove_super",{p_user:id},"Superuser removed.")}
+async function delFrom(tbl,f,q,what){if(!confirm(q))return;let r=SB.from(tbl).delete();for(const[k,v]of Object.entries(f))r=r.eq(k,v);const{error}=await r;if(error)return alert(error.message);try{await rpc("log_event",{act:"Deleted "+what})}catch(e){}await load();render()}
+const delStf=i=>delFrom("hc_staffing",{tc:STFL[i].tc},"Delete this staffing and leave record?","a staffing record");
+const delWf=id=>delFrom("hc_welfare",{id},"Delete this case? This cannot be undone.","a welfare case");
+const undoAck=tc=>delFrom("hc_ack",{tc,officer:S.me.e},"Remove your response so you can answer again?","a document response");
+async function delProfile(){const t=S.teachers.find(x=>x.u==S.me.e);if(!t||!t.tc)return;
+if(openDep(t.tc))return alert("You have been deployed to a school, so your profile cannot be deleted here. Ask your district office or the Ministry.");
+if(!confirm("Delete your whole teacher profile and all your uploaded documents? This cannot be undone."))return;
+const{data,error}=await SB.from("teachers").delete().eq("tc",t.tc).eq("owner",S.me.e).select();
+if(error)return alert(error.message);if(!data||!data.length)return alert("Your profile could not be deleted. Ask the Superuser to run the profile delete setup in Supabase.");
+await SB.storage.from("hc-docs").remove(DOCS.map((d,i)=>S.me.e+"/"+i));
+try{await rpc("log_event",{act:"Teacher profile deleted: "+t.tc})}catch(e){}await load();render();alert("Your profile has been deleted. You can create a new one.")}
+async function delDoc(i){if(!confirm('Delete "'+DOCS[i]+'"? You can upload the correct one afterwards.'))return;
+const p=S.me.e+"/"+i,st=SB.storage.from("hc-docs"),had=!(await st.createSignedUrl(p,10)).error;
+if(had){const{data,error}=await st.remove([p]);if(error)return alert(error.message);
+if(!data||!data.length)return alert("The file could not be deleted. Ask the Superuser to run the document delete setup in Supabase, then try again.")}
+document.querySelectorAll(".dc")[i].checked=false;await saveP();alert("Document deleted. Upload the correct one.")}
+const STEPS=[["teacher","Teacher reported"],["head","Head teacher confirmed"],["district","District approved"],["province","Province acknowledged"],["ministry","Ministry recorded"]];
+const arrOf=(tc,sc)=>S.arr.find(a=>a.tc==tc&&a.school==sc);
+const offc=tc=>S.arr.filter(a=>a.tc==tc&&a.ministry_at).sort((a,b)=>String(b.ministry_at).localeCompare(a.ministry_at))[0];
+const arrScope=a=>{const k=S.schools.find(y=>y.name==a.school)||{};return inScope(k.province,k.district,a.school)};
+const arrNeed=a=>{const r=S.me.r;return r==1?a.province_at&&!a.ministry_at:r==3?a.district_at&&!a.province_at:(r>=4&&r<=9)?a.head_at&&!a.district_at:false};
+const todo=()=>S.me?S.arr.filter(a=>arrNeed(a)&&arrScope(a)).length:0;
+const track=a=>`<div class="row">${STEPS.map(([k,l])=>`<span class="t" style="background:${a[k+"_at"]?"var(--ok)":"var(--mut)"}">${a[k+"_at"]?"✓ ":""}${l}${a[k+"_at"]?" · "+new Date(a[k+"_at"]).toLocaleDateString():""}</span>`).join("")}</div>`;
+async function iArrived(){const t=S.teachers.find(t=>t.u==S.me.e),d=t&&openDep(t.tc),dt=V("ar_dt");if(!d)return;if(!dt)return alert("Enter the date you reported at the school.");
+const{error}=await SB.from("hc_arrival").upsert({tc:t.tc,school:d.school,teacher_at:new Date().toISOString(),teacher_by:S.me.e,reported_on:dt},{onConflict:"tc,school"});
+if(error)return alert(error.message);await load();render()}
+async function stepArr(i,col){const a=ARL[i];if(!confirm("Confirm this step for "+a.tc+"?"))return;
+const{error}=await SB.from("hc_arrival").update({[col+"_at"]:new Date().toISOString(),[col+"_by"]:S.me.e}).eq("tc",a.tc).eq("school",a.school);
+if(error)return alert(error.message);try{await rpc("log_event",{act:"Arrival "+col+" step: "+a.tc})}catch(e){}await load();render()}
+const addDays=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n-1);return x.toISOString().slice(0,10)};
+const lvTodo=()=>{if(!S.me)return 0;const r=S.me.r;return S.lv.filter(l=>r==10?(l.status=="submitted"&&l.school==S.me.s):(r>=4&&r<=9)?(l.status=="recommended"&&arrScope(l)):false).length};
+function lvPreview(){const s=V("lv_s"),n=Math.round(+V("lv_n"));$("#lv_e").textContent=s&&n>0?`Leave ends on ${addDays(s,n)}. The teacher resumes on ${addDays(addDays(s,n),2)}.`:""}
+async function submitLv(h){const m=S.me,c=document.querySelector('input[name="lvt"]:checked'),s=V("lv_s"),n=Math.round(+V("lv_n"));
+if(!c)return alert("Tick the type of leave.");if(!s||!(n>=1&&n<=1095))return alert("Enter the start date and the number of days.");if(LVN[c.value]&&n>LVN[c.value])return alert((LV[c.value]||"This leave")+" allows up to "+LVN[c.value]+" days.");
+let t,sc;if(h){t=S.teachers.find(x=>x.tc==V("lv_t"));sc=m.s}else{t=S.teachers.find(x=>x.u==m.e);const d=t&&openDep(t.tc);sc=d&&d.school}
+if(!t||!sc)return alert(h?"Choose a teacher.":"You must be deployed to a school before you can apply.");
+const now=new Date().toISOString(),row={tc:t.tc,school:sc,applicant:t.u,leave_type:c.value,start_date:s,days:n,end_date:addDays(s,n),reason:V("lv_r")||null,status:h?"recommended":"submitted"};if(h){row.head_by=m.e;row.head_at=now}
+const{data,error}=await SB.from("hc_leave").insert(row).select().single();if(error)return alert(error.message);
+const fs=[...($("#lv_f").files||[])].slice(0,5),docs=[];
+for(let j=0;j<fs.length;j++){if(fs[j].size>5e6){alert(fs[j].name+" is larger than 5 MB and was skipped.");continue}const p=m.e+"/leave/"+data.id+"/"+j;const u=await SB.storage.from("hc-docs").upload(p,fs[j],{upsert:true,contentType:fs[j].type});if(u.error)alert("Upload failed: "+u.error.message);else docs.push({n:fs[j].name,p})}
+if(docs.length)await SB.from("hc_leave").update({docs}).eq("id",data.id);
+await load();render();alert(h?"Sent to the district for approval.":"Sent to your head teacher.")}
+async function lvStep(i,st,who){const l=LVL[i],n=V("ln"+i),now=new Date().toISOString();if(st=="declined"&&!n)return alert("Give a reason for declining.");
+const u=who=="head"?{status:st,leave_type:(document.querySelector(`input[name="lt_${l.id}"]:checked`)||{}).value||l.leave_type,head_by:S.me.e,head_at:now,head_note:n||null}:{status:st,district_by:S.me.e,district_at:now,district_note:n||null};
+const{error}=await SB.from("hc_leave").update(u).eq("id",l.id);if(error)return alert(error.message);try{await rpc("log_event",{act:"Leave "+st+": "+l.tc})}catch(e){}await load();render()}
+const lvWithdraw=i=>delFrom("hc_leave",{id:LVL[i].id},"Withdraw this leave application?","a leave application");
+async function viewLv(i,j){const{data,error}=await SB.storage.from("hc-docs").createSignedUrl(LVL[i].docs[j].p,300);if(error||!data)return alert("Could not open this document.");window.open(data.signedUrl,"_blank")}
+function applyLT(){if(!S.lt||!S.lt.length)return;LV={};LVD={};LVN={};LVA={};S.lt.forEach(r=>{LV[r.code]=r.label;LVD[r.code]=r.docs_hint||"";LVN[r.code]=r.days_allowed;LVA[r.code]=r.active!==false})}
+function lvPick(k){const e=$("#lv_n");if(e&&LVN[k]){e.value=LVN[k];lvPreview()}}
+function ltManage(){const ip="style='padding:7px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)'";
+return `<div class="card"><h2>Manage leave types</h2><p class="mut">Add or edit the types of leave people can tick, the document each needs, and the number of days allowed. Untick Active to hide a type from new applications.</p>${S.lt.length?S.lt.map((r,i)=>`<div class="row"><input id="mtl${i}" value="${esc(r.label)}" ${ip}><input id="mtd${i}" value="${esc(r.docs_hint||"")}" placeholder="Document needed" ${ip}><input id="mtn${i}" type="number" min="1" value="${r.days_allowed||""}" placeholder="Days allowed" style="width:110px" ${ip}><label><input type="checkbox" id="mta${i}" ${r.active!==false?"checked":""}> Active</label><button onclick="saveLT(${i})">Save</button></div>`).join(""):"<p class='miss'>Run the leave types SQL first.</p>"}
+<h2 style="margin-top:14px">Add a leave type</h2><div class="row"><input id="mtl_new" placeholder="Name, e.g. Examination leave" ${ip}><input id="mtd_new" placeholder="Document needed" ${ip}><input id="mtn_new" type="number" min="1" placeholder="Days allowed" style="width:110px" ${ip}><button onclick="addLT()">Add</button></div></div>`}
+async function saveLT(i){const r=S.lt[i],lab=V("mtl"+i),n=V("mtn"+i);if(!lab)return alert("Give the leave type a name.");
+const{error}=await SB.from("hc_leave_types").update({label:lab,docs_hint:V("mtd"+i)||null,days_allowed:n?Math.round(+n):null,active:$("#mta"+i).checked}).eq("code",r.code);
+if(error)return alert(error.message);await load();render()}
+async function addLT(){const lab=V("mtl_new"),n=V("mtn_new"),code=lab.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,40);
+if(!code)return alert("Give the new leave type a name.");if(S.lt.some(x=>x.code==code))return alert("That leave type already exists.");
+const{error}=await SB.from("hc_leave_types").insert({code,label:lab,docs_hint:V("mtd_new")||null,days_allowed:n?Math.round(+n):null,active:true});
+if(error)return alert(error.message);await load();render()}
 const decOf=tc=>S.ack.filter(a=>a.tc==tc&&a.role_id==1).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
 function banner(t){if(!t.tc)return"";const d=decOf(t.tc),a=S.ack.filter(x=>x.tc==t.tc&&x.role_id!=1);
-return `<div class="warn" style="border-color:${d?(d.status=="accepted"?"var(--ok)":"var(--bad)"):"var(--wn)"}"><b>${d?(d.status=="accepted"?"Accepted by the Ministry":"Rejected by the Ministry. Update your documents and save again."):"Awaiting Ministry review"}</b>${d&&d.note?`<br>${esc(d.note)}`:""}${a.length?"<br>"+a.map(x=>tag(ROLES[x.role_id-1]+": "+(x.status=="received"?"received":"not received"),x.status=="received"?"var(--ok)":"var(--wn)")).join(" "):""}</div>`}
+return `<div class="warn" style="border-color:${d?(d.status=="accepted"?"var(--ok)":"var(--bad)"):"var(--wn)"}"><b>${d?(d.status=="accepted"?"Accepted by the Ministry":"Rejected by the Ministry. Update your documents and save again."):"Awaiting Ministry review"}</b>${d&&d.note?`<br>${esc(d.note)}`:""}${offc(t.tc)?`<br>Official station: <b>${esc(offc(t.tc).school)}</b> (recorded by the Ministry)`:""}${a.length?"<br>"+a.map(x=>tag(ROLES[x.role_id-1]+": "+(x.status=="received"?"received":"not received"),x.status=="received"?"var(--ok)":"var(--wn)")).join(" "):""}</div>`}
 async function ack(tc,st){const n=($("#ak_"+tc)||{}).value?.trim()||null;if(st=="rejected"&&!n)return alert("Give a reason for rejecting.");
 const{error}=await SB.from("hc_ack").upsert({tc,officer:S.me.e,officer_name:S.me.n,role_id:S.me.r,status:st,note:n,at:new Date().toISOString()});
 if(error)return alert(error.message);await load();render()}
@@ -275,10 +466,10 @@ if(error)return E("Upload failed: "+error.message);await myPhoto();S.gate=false;
 im.onerror=()=>E("That file could not be read as a photo.");im.src=URL.createObjectURL(f)}
 
 /* ---------- Start ---------- */
-setInterval(()=>{if(SB&&S.me&&["home","audit"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))(S.me.r==2?loadPend():Promise.resolve()).then(load).then(render).catch(()=>{})},30000);
+setInterval(()=>{if(SB&&S.me&&["home","audit","officers","arrivals"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))(S.me.r==2?loadPend():Promise.resolve()).then(load).then(render).catch(()=>{})},30000);
 window.addEventListener("unhandledrejection",e=>{console.error(e.reason);msg("Something went wrong. Check your connection and try again.")});
 render();
 if(SB){
 SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&S.me){S.me=null;render()}});
 SB.auth.getSession().then(({data})=>{if(data.session)enter(true)})}
-</script></body></html>
+</script><div style="text-align:center;font-size:11px;opacity:.55;padding:14px">Head Count System · version 11 Dec 2026, with Delete buttons</div></body></html>
