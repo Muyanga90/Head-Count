@@ -10,7 +10,7 @@
 header{position:relative;background:linear-gradient(120deg,#07372a,#0f7a52);color:#fff;padding:12px 20px 15px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#1f9d63 0 55%,#d6423a 55% 70%,#111 70% 85%,#e48a2b 85%)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}.brand i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.14);font-size:19px}.brand small{display:block;font-weight:500;font-size:11.5px;opacity:.75}
-.me{display:flex;align-items:center;gap:10px;font-size:13px}.av{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cu);color:#2a1500;font-weight:700}.me button.s{background:rgba(255,255,255,.16);color:#fff;padding:6px 12px}
+.me{display:flex;align-items:center;gap:10px;font-size:13px}.av img{width:100%;height:100%;object-fit:cover}.av{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cu);color:#2a1500;font-weight:700}.me button.s{background:rgba(255,255,255,.16);color:#fff;padding:6px 12px}
 main{max-width:1000px;margin:auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:var(--sh)}
 h2{font-size:16px;margin:0 0 12px;font-weight:700}
@@ -55,7 +55,7 @@ const DOCS=["TSC Form 1/TS Form 2","TS Form 3","Arrival Advice","Payslip 1","Pay
 const FIELDS=[["name","Full name"],["dob","Date of birth"],["gender","Gender"],["nrc","NRC number"],["tsn","Teaching Service no."],["tcz","TCZ licence no."],["phone","Main phone"],["nok","Next of kin"],["nokPhone","Next of kin phone"],["address","Physical address"]];
 
 const DEF={title:"Every teacher counted. Every learner served.",intro:"The Head Count System gives the Ministry of Education one trusted, live record of who teaches, where they teach, and whether they have arrived.",sig:"A school cannot teach with teachers who are only on paper. A true head count shows the real picture: who is in the classroom today, which schools are stretched, and where help is needed first.\n\nIt protects public money by making sure salaries follow real, verified teachers. It makes deployment fair by matching teachers to schools that need them most. It gives every officer, from the school to the Ministry, the same facts to plan with.\n\nBehind each number is a child waiting for a lesson. Counting teachers accurately is how we keep our promise to those children.",su:"The Superuser is the guardian of trust in this system. No officer can enter until a Superuser has verified who they are and set their province, district and school.\n\nYou decide who is accepted, you define the limits of every officer's authority, and you keep the audit trail honest. Every deployment, confirmation and correction can be traced back to a person you approved.\n\nWhen the Superuser acts with care, every figure the Ministry reports can be defended, and every teacher and learner is counted fairly.",images:[]};
-let S={site:DEF,teachers:[],deps:[],audit:[],schools:[],me:null,tab:"home"},view="login",pend="",PEND=[],PERR="";
+let S={ph:{},gate:false,ack:[],site:DEF,teachers:[],deps:[],audit:[],schools:[],me:null,tab:"home"},view="login",pend="",PEND=[],PERR="";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const V=i=>($("#"+i)||{}).value?.trim()||"";
@@ -77,8 +77,8 @@ const rpc=async(n,a)=>{try{const{data,error}=await SB.rpc(n,a);return error?{err
 /* ---------- Rendering ---------- */
 function render(){
 const m=S.me;
-$("#who").innerHTML=m?`<span class="av">${(m.n||"?").trim().charAt(0).toUpperCase()}</span><span>${m.n}<br><small style="opacity:.75">${ROLES[m.r-1]||"-"}</small></span><button class="s" onclick="out()">Logout</button>`:"";
-$("#app").innerHTML=m?dash():auth()}
+$("#who").innerHTML=m?`<label class="av" title="Change your photo" style="cursor:pointer;overflow:hidden">${S.ph[m.e]?`<img src="${S.ph[m.e]}" alt="">`:(m.n||"?").trim().charAt(0).toUpperCase()}<input type="file" hidden accept="image/*" onchange="upPhoto(this)"></label><span>${m.n}<br><small style="opacity:.75">${ROLES[m.r-1]||"-"}</small></span><button class="s" onclick="out()">Logout</button>`:"";
+$("#app").innerHTML=m?(S.gate?gate():dash()):auth()}
 
 const pwf=(id,ph,pr)=>`<div class="row pw"><input id="${id}" type="password" placeholder="${ph}" ${pr?`oninput="meter('${pr[0]}','${pr[1]}')"`:""}><button type="button" onclick="eye('${id}')">👁</button></div>`;
 const newpw=(a,b,l1,l2)=>pwf(a,l1,[a,b])+pwf(b,l2,[a,b])+`<div class="bar"><i id="bar"></i></div><div class="ms" id="mt"></div>`;
@@ -103,6 +103,7 @@ const r=S.me.r,tabs=[["welcome","Welcome"],["home","Dashboard"]];
 if(r==2)tabs.push(["users","Access"]);
 if((r>=4&&r<=9)||r==1||r==2)tabs.push(["deploy","Deploy"]);
 if(r==10||r==11)tabs.push(["receive","Receive"]);
+if(r<=11)tabs.push(["review","Review"]);
 if(r>=11||r==2)tabs.push(["profile","Profile"]);
 tabs.push(["pwd","Password"],["audit","Audit"]);
 if(!tabs.some(t=>t[0]==S.tab))S.tab="home";
@@ -130,8 +131,15 @@ ${m.r==2?`<div class="card"><h2>Awaiting your approval</h2>${PU.slice(0,4).map(u
 <div class="card"><h2>Recent activity</h2><div class="feed">${S.audit.slice(0,5).map(a=>`<div><u></u><span>${a.u}: ${a.a} ${a.t}<small>${a.at}</small></span></div>`).join("")||"<p class='mut'>No activity yet.</p>"}</div></div></div>
 <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Teachers</h2><button class="s" onclick="refresh()">Refresh</button></div><div class="tbl"><table><tr><th>Code</th><th>Name</th><th>School</th><th>Profile</th><th>Status</th></tr>
 ${T.map(t=>{const d=openDep(t.tc);return `<tr><td>${esc(t.tc)}</td><td>${t.name||"-"}</td><td>${d?esc(d.school):"-"}</td><td>${status(t)=="complete"?tag("complete","var(--ok)"):tag("incomplete","var(--bad)")}</td><td>${dup(t).length?tag("duplicate","var(--bad)"):d?(d.st=="received"?tag("active","var(--ok)"):tag("deployed, not received","var(--wn)")):"registered"}</td></tr>`}).join("")||"<tr><td>No teachers yet. Teachers appear here once they save their profiles.</td></tr>"}</table></div></div>`},
+review(){const m=S.me;
+return `<div class="card"><h2>Document review</h2><p class="mut">${m.r==1?"You make the final decision on each teacher's documents.":"Tell us whether you received each teacher's documents. The Ministry makes the final decision."}</p></div>`+(S.teachers.map(t=>{const a=S.ack.filter(x=>x.tc==t.tc&&x.role_id!=1),d=decOf(t.tc),me=S.ack.find(x=>x.tc==t.tc&&x.officer==m.e),ms=missing(t);
+return `<div class="card"><div class="row" style="justify-content:space-between"><span><b>${t.name||"-"}</b> <span class="mut">${esc(t.tc)}</span></span>${d?tag(d.status=="accepted"?"Ministry accepted":"Ministry rejected",d.status=="accepted"?"var(--ok)":"var(--bad)"):tag("awaiting Ministry","var(--wn)")}</div>
+<div class="row">${(t.docs||[]).map(x=>`<button class="s" onclick="viewDoc('${t.u}',${DOCS.indexOf(x)})">${esc(x)}</button>`).join("")||"<span class='mut'>No documents uploaded yet.</span>"}</div>
+${ms.length?`<p class="miss">Missing: ${ms.map(esc).join(", ")}</p>`:`<p class="ok">All required information is present.</p>`}
+<div class="row">${a.map(x=>tag(ROLES[x.role_id-1]+": "+(x.status=="received"?"received":"not received"),x.status=="received"?"var(--ok)":"var(--wn)")).join(" ")}</div>
+<div class="row"><input id="ak_${esc(t.tc)}" placeholder="${m.r==1?"Reason (required to reject)":"Note (optional)"}" value="${esc((me&&me.note)||"")}" style="flex:1;min-width:160px">${m.r==1?`<button onclick="ack('${esc(t.tc)}','accepted')">Accept</button><button class="d" onclick="ack('${esc(t.tc)}','rejected')">Reject</button>`:`<button onclick="ack('${esc(t.tc)}','received')">Received</button><button class="d" onclick="ack('${esc(t.tc)}','not_received')">Not received</button>`}</div></div>`}).join("")||"<div class='card mut'>No teacher profiles yet.</div>")},
 users(){
-const row=u=>`<div class="card" style="margin:6px 0"><div class="row"><b>${esc(u.full_name)}</b><span class="mut">${esc(u.email)}</span>${ROLES[u.role_id-1]||"-"} ${u.email_verified?"":tag("email unconfirmed","var(--wn)")} ${u.status!="pending"?tag(u.status,u.status=="accepted"?"var(--ok)":"var(--bad)"):""}</div>
+const row=u=>`<div class="card" style="margin:6px 0"><div class="row">${S.ph[u.id]?`<img src="${S.ph[u.id]}" alt="" style="width:44px;height:58px;object-fit:cover;border-radius:8px">`:u.status=="accepted"?tag("no photo yet","var(--bad)"):""}<b>${esc(u.full_name)}</b><span class="mut">${esc(u.email)}</span>${ROLES[u.role_id-1]||"-"} ${u.email_verified?"":tag("email unconfirmed","var(--wn)")} ${u.status!="pending"?tag(u.status,u.status=="accepted"?"var(--ok)":"var(--bad)"):""}</div>
 <div class="row"><select id="sc_${u.id}" onchange="fillSc('${u.id}')"><option value="">School (if any)</option>${S.schools.map(s=>`<option value="${esc(s.name)}" ${s.name==u.school?"selected":""}>${esc(s.name)}</option>`).join("")}</select><input id="di_${u.id}" placeholder="District" value="${esc(u.district||"")}"><input id="pr_${u.id}" placeholder="Province" value="${esc(u.province||"")}"></div>
 <div class="row"><button onclick="decA('${u.id}','accepted')">${u.status=="accepted"?"Save scope":"Accept"}</button>${u.status=="pending"?`<button class="d" onclick="decA('${u.id}','declined')">Decline</button>`:""}</div></div>`;
 const P=PEND.filter(u=>u.status=="pending"),O=PEND.filter(u=>u.status!="pending");
@@ -145,9 +153,9 @@ receive(){const L=S.deps.filter(d=>d.st=="deployed"&&d.school===S.me.s);
 return `<div class="card"><h2>Confirm receipt (${esc(S.me.s||"no school assigned")})</h2><div class="warn">I confirm information is true. <label><input type="checkbox" id="ack"> I have read and understood the accountability notice.</label></div>
 ${L.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc);if(!t)return "";return `<div class="row"><b>${t.name||"-"}</b> → ${esc(d.school)} ${status(t)=="incomplete"?`<span class="miss">Incomplete: ${missing(t).length} missing</span>`:`<input type="date" id="dr${esc(d.tc)}"><button onclick="recv('${esc(d.tc)}')">Confirm arrived</button>`}</div>`}).join("")||"<p class='mut'>Nothing pending.</p>"}</div>`},
 profile(){const t=S.teachers.find(t=>t.u==S.me.e)||{};
-return `<div class="card"><h2>Teacher profile ${t.tc?`· ${esc(t.tc)}`:""}</h2>
+return banner(t)+`<div class="card"><h2>Teacher profile ${t.tc?`· ${esc(t.tc)}`:""}</h2>
 ${FIELDS.map(f=>`<div class="row"><input id="f_${f[0]}" placeholder="${f[1]}" value="${t[f[0]]||""}" style="width:100%"></div>`).join("")}
-<h2>Documents (tick uploaded)</h2>${DOCS.map(d=>`<label style="display:block"><input type="checkbox" class="dc" value="${d}" ${(t.docs||[]).includes(d)?"checked":""}> ${d}</label>`).join("")}
+<h2>Documents (upload a PDF or photo, max 5 MB each)</h2>${DOCS.map((d,i)=>`<div class="row"><input type="checkbox" class="dc" value="${d}" onclick="return false" ${(t.docs||[]).includes(d)?"checked":""}><span style="flex:1;min-width:150px">${d}</span><label class="fileb" style="padding:6px 12px">${(t.docs||[]).includes(d)?"Replace":"Upload"}<input type="file" hidden accept="image/*,.pdf" onchange="upDoc(${i},this)"></label>${(t.docs||[]).includes(d)?`<button class="s" onclick="viewDoc('${S.me.e}',${i})">View</button>`:""}</div>`).join("")}
 <p class="mut">Three latest payslips are mandatory.</p>
 <div class="row"><button onclick="saveP()">Save profile</button></div>
 ${t.tc?(missing(t).length?`<p class="miss">Incomplete – missing: ${missing(t).join(", ")}</p>`:`<p style="color:var(--ok)">Profile complete</p>`):""}</div>`},
@@ -162,7 +170,7 @@ S.teachers=(t.data||[]).map(r=>({...Object.fromEntries(Object.entries(r.data||{}
 S.deps=(d.data||[]).map(r=>({tc:r.tc,school:r.school,date:r.date,st:r.status,by:r.by_name,reported:r.reported}));
 S.audit=(a.data||[]).map(r=>({a:esc(r.action),t:esc(r.details),u:esc(r.officer_name||"-"),ph:esc(r.phone||"-"),at:new Date(r.at).toLocaleString()}));
 S.schools=s.data||[];
-const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})}}
+const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[]}
 async function refresh(){await load();render()}
 
 async function enter(quiet){
@@ -172,7 +180,7 @@ const bye=async m=>{await SB.auth.signOut();if(!quiet)msg(m)};
 if(!p)return bye("Account not found");
 if(p.status=="pending")return bye("Awaiting Superuser approval");
 if(p.status=="declined")return bye("Your request was declined");
-S.me={n:esc(p.full_name),e:p.id,r:p.role_id,ph:esc(p.phone||""),s:p.school,d:p.district,pr:p.province};S.tab="welcome";
+S.me={n:esc(p.full_name),e:p.id,r:p.role_id,ph:esc(p.phone||""),s:p.school,d:p.district,pr:p.province};S.tab="welcome";{const ph=await myPhoto();S.gate=S.me.r!=1&&!ph}
 if(!quiet)await rpc("log_event",{act:"Login"});
 await load();if(S.me.r==2)await loadPend();else render()}
 
@@ -214,7 +222,8 @@ await rpc("log_event",{act:"Logout"});await SB.auth.signOut();
 S.me=null;S.teachers=[];S.deps=[];S.audit=[];PEND=[];view="login";render()}
 async function loadPend(){
 const{data,error}=await SB.from("hc_profiles").select("*").gt("role_id",2).order("created_at",{ascending:false});
-PERR=error?error.message:"";if(error)console.error(error);PEND=data||[];render()}
+PERR=error?error.message:"";if(error)console.error(error);PEND=data||[];
+await Promise.all(PEND.map(async u=>{const r=await SB.storage.from("hc-docs").createSignedUrl(u.id+"/photo",3600);if(r.data)S.ph[u.id]=r.data.signedUrl}));render()}
 function fillSc(id){const s=S.schools.find(x=>x.name==$("#sc_"+id).value);if(s){$("#di_"+id).value=s.district;$("#pr_"+id).value=s.province}}
 async function decA(id,st){
 const r=await rpc("decide_user",{p_user:id,p_status:st,p_school:V("sc_"+id)||null,p_district:V("di_"+id)||null,p_province:V("pr_"+id)||null});
@@ -242,6 +251,28 @@ async function saveSite(){const{error}=await SB.from("hc_site").upsert({k:"welco
 async function saveW(){["title","intro","sig","su"].forEach(k=>{const e=$("#w_"+k);if(e)S.site[k]=e.value});S.editW=false;await saveSite()}
 function addPic(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);S.site.images=[...(S.site.images||[]),c.toDataURL("image/jpeg",.78)];saveSite()};im.src=r.result};r.readAsDataURL(f)}
 function delPic(i){if(!confirm("Remove this picture?"))return;S.site.images.splice(i,1);saveSite()}
+
+const decOf=tc=>S.ack.filter(a=>a.tc==tc&&a.role_id==1).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
+function banner(t){if(!t.tc)return"";const d=decOf(t.tc),a=S.ack.filter(x=>x.tc==t.tc&&x.role_id!=1);
+return `<div class="warn" style="border-color:${d?(d.status=="accepted"?"var(--ok)":"var(--bad)"):"var(--wn)"}"><b>${d?(d.status=="accepted"?"Accepted by the Ministry":"Rejected by the Ministry. Update your documents and save again."):"Awaiting Ministry review"}</b>${d&&d.note?`<br>${esc(d.note)}`:""}${a.length?"<br>"+a.map(x=>tag(ROLES[x.role_id-1]+": "+(x.status=="received"?"received":"not received"),x.status=="received"?"var(--ok)":"var(--wn)")).join(" "):""}</div>`}
+async function ack(tc,st){const n=($("#ak_"+tc)||{}).value?.trim()||null;if(st=="rejected"&&!n)return alert("Give a reason for rejecting.");
+const{error}=await SB.from("hc_ack").upsert({tc,officer:S.me.e,officer_name:S.me.n,role_id:S.me.r,status:st,note:n,at:new Date().toISOString()});
+if(error)return alert(error.message);await load();render()}
+async function upDoc(i,inp){const f=inp.files[0];if(!f)return;if(f.size>5e6)return alert("That file is larger than 5 MB.");
+const{error}=await SB.storage.from("hc-docs").upload(S.me.e+"/"+i,f,{upsert:true,contentType:f.type});
+if(error)return alert("Upload failed: "+error.message);document.querySelectorAll(".dc")[i].checked=true;await saveP()}
+async function viewDoc(o,i){const{data,error}=await SB.storage.from("hc-docs").createSignedUrl(o+"/"+i,300);
+if(error||!data)return alert("No file has been uploaded for this document yet.");window.open(data.signedUrl,"_blank")}
+
+async function myPhoto(){const{data}=await SB.storage.from("hc-docs").createSignedUrl(S.me.e+"/photo",3600);if(data){S.ph[S.me.e]=data.signedUrl;return true}return false}
+function gate(){return `<div class="hero"><div class="box"><div class="crest">📸</div><h1>Add your passport photo</h1><div class="sub">Every officer must have a clear passport-size photo on their profile before entering the system.</div><div class="ms" id="ms"></div><div style="text-align:center;margin:10px 0"><label class="fileb">Choose photo<input type="file" hidden accept="image/*" onchange="upPhoto(this)"></label></div><p class="mut" style="text-align:center">Face the camera, plain background, no hat or sunglasses.</p><button class="lnk" onclick="out()">Logout</button></div></div>`}
+function upPhoto(inp){const f=inp.files[0];if(!f)return;const E=t=>$("#ms")?msg(t):alert(t);if(!f.type.startsWith("image/"))return E("Choose an image file.");
+const im=new Image();im.onload=()=>{const w=im.width,h=im.height;if(Math.min(w,h)<200)return E("This photo is too small. Use a clearer photo, at least 200 pixels wide.");
+let sw=w,sh=h;if(w/h>.75)sw=h*.75;else sh=w/.75;const c=document.createElement("canvas");c.width=360;c.height=480;
+c.getContext("2d").drawImage(im,(w-sw)/2,(h-sh)*.3,sw,sh,0,0,360,480);
+c.toBlob(async b=>{E("Uploading…");const{error}=await SB.storage.from("hc-docs").upload(S.me.e+"/photo",b,{upsert:true,contentType:"image/jpeg"});
+if(error)return E("Upload failed: "+error.message);await myPhoto();S.gate=false;await load();if(S.me.r==2)await loadPend();else render()},"image/jpeg",.85)};
+im.onerror=()=>E("That file could not be read as a photo.");im.src=URL.createObjectURL(f)}
 
 /* ---------- Start ---------- */
 setInterval(()=>{if(SB&&S.me&&["home","audit"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))(S.me.r==2?loadPend():Promise.resolve()).then(load).then(render).catch(()=>{})},30000);
