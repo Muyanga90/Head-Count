@@ -75,6 +75,9 @@ const dup=t=>S.teachers.filter(x=>x!==t&&((x.nrc&&x.nrc===t.nrc)||(x.tsn&&x.tsn=
 const openDep=tc=>S.deps.find(d=>d.tc==tc&&d.st!="cancelled");
 
 /* ---------- Supabase client ---------- */
+const HOME=location.origin+location.pathname;
+// Read the email link details before Supabase clears them from the address bar
+const FROM_LINK=/type=signup/.test(location.hash),LINK_FAILED=/error_code=|error=access_denied/.test(location.hash);
 let SB=null;
 if(window.supabase&&SUPABASE_KEY){SB=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}
 const rpc=async(n,a)=>{try{const{data,error}=await SB.rpc(n,a);return error?{error:error.message}:{data}}catch(e){return{error:String(e.message||e)}}};
@@ -96,7 +99,8 @@ function auth(){
 const T={
 login:["Sign in",`<div class="row"><input id="e" placeholder="Email" type="email"></div>${pwf("p","Password")}<button class="full" onclick="login2()">Sign in</button><div class="row" style="justify-content:space-between"><button class="lnk" onclick="go('forgot')">Forgot password?</button><button class="lnk" onclick="go('reg')">Create account</button></div>`],
 reg:["Create account",`<div class="row"><input id="n" placeholder="Full name"></div><div class="row"><input id="ph" placeholder="Phone number"></div><div class="row"><select id="r">${ROLES.map((r,i)=>i>1?`<option value="${i+1}">${r}</option>`:"").join("")}</select></div><div class="row"><input id="e" placeholder="Email" type="email"></div>${newpw("p","p2","New password","Confirm new password")}<button class="full" onclick="reg2()">Register</button><button class="lnk" onclick="go('login')">Back to sign in</button>`],
-verify:["Confirm your email",`<p class="mut">We sent a 6-digit code to <b>${esc(pend)}</b>.</p><div class="row"><input id="c" placeholder="6-digit code" inputmode="numeric"></div><button class="full" onclick="ver2()">Confirm email</button><button class="lnk" onclick="resend()">Resend code</button><button class="lnk" onclick="go('login')">Back</button>`],
+confirmed:["Email confirmed, awaiting approval",`<button class="lnk" onclick="go('login')">Back to sign in</button>`],
+verify:["Check your email",`<p class="mut">We sent a confirmation email to <b>${esc(pend)}</b>. Open it and click the link.</p><button class="lnk" onclick="resend()">Resend email</button><button class="lnk" onclick="go('login')">Back</button>`],
 forgot:["Forgot password",`<p class="mut">Enter your email and we will send a reset code.</p><div class="row"><input id="e" placeholder="Email" type="email"></div><button class="full" onclick="forgot2()">Send reset code</button><button class="lnk" onclick="go('login')">Back</button>`],
 reset:["Reset password",`<p class="mut">Code sent to <b>${esc(pend)}</b>.</p><div class="row"><input id="c" placeholder="6-digit code" inputmode="numeric"></div>${newpw("p","p2","New password","Confirm new password")}<button class="full" onclick="reset2()">Set new password</button><button class="lnk" onclick="go('login')">Back</button>`]
 }[view]||[];
@@ -296,13 +300,9 @@ if(!b.name||!b.email||!b.phone)return msg("Complete all fields");
 if(!pol(b.p))return msg("Password is too weak");
 if(b.p!==V("p2"))return msg("Passwords do not match");
 msg("Please wait…",1);
-const{error}=await SB.auth.signUp({email:b.email,password:b.p,options:{data:{full_name:b.name,phone:b.phone,role_id:b.role_id}}});
+const{error}=await SB.auth.signUp({email:b.email,password:b.p,options:{emailRedirectTo:HOME,data:{full_name:b.name,phone:b.phone,role_id:b.role_id}}});
 if(error)return msg(error.message);pend=b.email;go("verify")}
-async function ver2(){
-const{error}=await SB.auth.verifyOtp({email:pend,token:V("c"),type:"signup"});
-if(error)return msg("Invalid or expired code");
-await SB.auth.signOut();view="login";render();msg("Email confirmed. Awaiting Superuser approval.",1)}
-async function resend(){const{error}=await SB.auth.resend({type:"signup",email:pend});msg(error?error.message:"New code sent",!error)}
+async function resend(){const{error}=await SB.auth.resend({type:"signup",email:pend,options:{emailRedirectTo:HOME}});msg(error?error.message:"Confirmation email sent",!error)}
 async function login2(){
 const{error}=await SB.auth.signInWithPassword({email:V("e"),password:V("p")});
 if(error){if(/not confirmed/i.test(error.message)){pend=V("e");return go("verify")}return msg("Invalid email or password")}
@@ -477,7 +477,10 @@ window.addEventListener("unhandledrejection",e=>{console.error(e.reason);msg("So
 render();
 if(SB){
 SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&S.me){S.me=null;render()}});
-SB.auth.getSession().then(({data})=>{if(data.session)enter(true)})}
+SB.auth.getSession().then(async({data})=>{
+if(FROM_LINK){await SB.auth.signOut();history.replaceState(null,"",HOME);go("confirmed")}
+else if(LINK_FAILED){history.replaceState(null,"",HOME);go("login");msg("That email link has expired or was already used. Try signing in.")}
+else if(data.session)enter(true)})}
 </script><div style="text-align:center;font-size:11px;opacity:.55;padding:14px">Head Count System · version 11 Dec 2026, with Delete buttons</div><style>
 details.dd{display:inline-block;vertical-align:top;max-width:100%}
 details.dd>summary{list-style:none;cursor:pointer;padding:9px 14px;border-radius:10px;background:var(--pri);color:#fff;font-weight:600;white-space:nowrap}
