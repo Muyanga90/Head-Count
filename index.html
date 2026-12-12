@@ -466,10 +466,182 @@ if(error)return E("Upload failed: "+error.message);await myPhoto();S.gate=false;
 im.onerror=()=>E("That file could not be read as a photo.");im.src=URL.createObjectURL(f)}
 
 /* ---------- Start ---------- */
-setInterval(()=>{if(SB&&S.me&&["home","audit","officers","arrivals"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))(S.me.r==2?loadPend():Promise.resolve()).then(load).then(render).catch(()=>{})},30000);
+setInterval(()=>{if(!document.querySelector("details.dd[open]")&&SB&&S.me&&["home","audit","officers","arrivals"].includes(S.tab)&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||""))(S.me.r==2?loadPend():Promise.resolve()).then(load).then(render).catch(()=>{})},30000);
 window.addEventListener("unhandledrejection",e=>{console.error(e.reason);msg("Something went wrong. Check your connection and try again.")});
 render();
 if(SB){
 SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&S.me){S.me=null;render()}});
 SB.auth.getSession().then(({data})=>{if(data.session)enter(true)})}
-</script><div style="text-align:center;font-size:11px;opacity:.55;padding:14px">Head Count System · version 11 Dec 2026, with Delete buttons</div></body></html>
+</script><div style="text-align:center;font-size:11px;opacity:.55;padding:14px">Head Count System · version 11 Dec 2026, with Delete buttons</div><style>
+details.dd{display:inline-block;vertical-align:top;max-width:100%}
+details.dd>summary{list-style:none;cursor:pointer;padding:9px 14px;border-radius:10px;background:var(--pri);color:#fff;font-weight:600;white-space:nowrap}
+details.dd>summary::-webkit-details-marker{display:none}
+details.dd>summary::after{content:" \25BE"}
+details.dd[open]>summary::after{content:" \25B4"}
+.dd-menu{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:8px;min-width:190px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh)}
+.dd-menu button,.dd-menu .fileb{width:100%;text-align:left;margin:0}
+.tabs details.dd{width:100%}
+header{z-index:30}
+.tabs:empty{display:none}
+details.main{position:relative}
+details.main>summary{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3)}
+details.main>.dd-menu{position:absolute;right:0;top:100%;width:270px;max-width:88vw;max-height:70vh;overflow-y:auto;z-index:40;gap:2px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+details.main .dd-menu h4{margin:8px 10px 4px;font-size:12px;color:var(--mut);font-weight:600}
+details.main .dd-menu h4:not(:first-child){border-top:1px solid var(--bd);padding-top:10px}
+details.main .dd-menu button,details.main .dd-menu .fileb{display:block;flex:none;background:none;color:var(--tx);box-shadow:none;border:0;border-radius:8px;padding:9px 10px;font-weight:500;font-size:14px;text-align:left}
+details.main .dd-menu button:hover,details.main .dd-menu .fileb:hover{background:color-mix(in srgb,var(--pri) 14%,transparent)}
+details.main .dd-menu button.on{background:var(--pri);color:#fff}
+</style>
+<script>
+(()=>{
+const skip=".lnk,.full,.ren";
+let labels={},editing=false,user=null;
+const tog=document.createElement("button");tog.type="button";tog.className="ren";tog.style.cssText="display:none;margin:0 auto 16px";
+document.body.appendChild(tog);
+const textOf=el=>[...el.childNodes].find(n=>n.nodeType==3&&n.nodeValue.trim());
+function relabel(){
+  document.querySelectorAll("button:not(.ren),summary,label.fileb").forEach(el=>{
+    if(el.closest(".pw"))return;
+    const n=textOf(el);if(!n)return;
+    if(n.o===undefined)n.o=n.nodeValue;
+    const v=labels[n.o.trim()]||n.o;
+    if(n.nodeValue!==v)n.nodeValue=v;
+  });
+}
+async function load(){
+  if(!SB)return;
+  const r=await SB.from("hc_site").select("v").eq("k","buttons").maybeSingle();
+  if(r.data){labels=r.data.v||{};relabel()}
+}
+function toggle(){
+  const show=!!(S.me&&can("can_welcome")),t=editing?"Finish renaming":"Rename buttons";
+  if(!show)editing=false;
+  tog.style.display=show?"block":"none";
+  if(tog.textContent!==t)tog.textContent=t;
+  const id=S.me?S.me.e:null;
+  if(id!==user){user=id;load()}
+}
+tog.onclick=()=>{editing=!editing;toggle()};
+window.addEventListener("click",async e=>{
+  const el=editing&&e.target.closest("button:not(.ren),summary,label.fileb");
+  if(!el||el.closest(".pw"))return;
+  const n=textOf(el);if(!n)return;
+  if(el.tagName=="SUMMARY"){
+    if(!confirm("Rename this menu? Choose Cancel to open it instead."))return;
+  }
+  e.preventDefault();e.stopPropagation();
+  if(n.o===undefined)n.o=n.nodeValue;
+  const key=n.o.trim(),v=prompt("New name (leave blank to restore \""+key+"\")",labels[key]||key);
+  if(v===null)return;
+  const next={...labels};
+  if(v.trim()&&v.trim()!==key)next[key]=v.trim();else delete next[key];
+  const{error}=await SB.from("hc_site").upsert({k:"buttons",v:next,updated_at:new Date().toISOString()});
+  if(error)return alert("Could not save: "+error.message);
+  labels=next;relabel();
+},true);
+const NAMES={out:"Account",saveW:"Page text",delPic:"Picture",refresh:"Updates",loadPend:"Updates",viewDoc:"Documents",viewLv:"Documents",delDoc:"Document",ack:"Your response",undoAck:"Your response",saveCnt:"Counts",saveStf:"Staff record",delStf:"Staff record",submitWf:"Report case",delWf:"Case",reviewWf:"Case decision",setSuper:"Superuser",delSuper:"Superuser",addSuper:"Superuser",iArrived:"Arrival",stepArr:"Arrival",submitLv:"Leave request",lvStep:"Leave decision",lvWithdraw:"Leave request",decA:"Account decision",deploy:"Deployment",cancelD:"Deployment",recv:"Arrival",saveP:"Profile",delProfile:"Profile",chg:"Password",saveLT:"Leave type",addLT:"Leave type"};
+function name(b){
+  const c=b.getAttribute("onclick")||"";
+  if(c.includes("wfc="))return "Case type";
+  if(c.includes("S.editW"))return "Page text";
+  if(c.includes("S.tab="))return "Review";
+  const f=(c.match(/^\s*(\w+)\(/)||[])[1];
+  return NAMES[f]||"Actions";
+}
+function mainMenu(){
+  const who=document.querySelector("#who");
+  if(!S.me||!who)return;
+  let d=who.querySelector("details.main");
+  if(!d){
+    d=document.createElement("details");d.className="dd main";
+    d.innerHTML='<summary>Menu</summary><div class="dd-menu"></div>';
+    who.appendChild(d);
+  }
+  const m=d.lastChild;
+  const add=(title,els)=>{
+    if(!els.length)return;
+    let h=m.querySelector('[data-h="'+title+'"]');
+    if(!h){h=document.createElement("h4");h.dataset.h=title;h.textContent=title;m.appendChild(h)}
+    let at=h;while(at.nextSibling&&at.nextSibling.tagName!="H4")at=at.nextSibling;
+    els.forEach(el=>{at.after(el);at=el});
+  };
+  add("Go to",[...document.querySelectorAll("#app .tabs button")]);
+  const bar=[...document.querySelectorAll("#app .row")].find(r=>r.querySelector('button[onclick*="S.editW"],button[onclick*="saveW"]'));
+  if(bar)add("Welcome page",[...bar.querySelectorAll("button,label.fileb")]);
+  add("Account",[...who.children].filter(e=>e.tagName=="BUTTON"));
+  if(tog.parentElement!==m)m.appendChild(tog);
+}
+function build(){
+  toggle();mainMenu();redirects();relabel();
+  const groups=new Map();
+  document.querySelectorAll("button,label.fileb").forEach(b=>{
+    if(b.matches(skip)||b.closest(".dd,.pw"))return;
+    const p=b.parentElement;
+    if(!groups.has(p))groups.set(p,[]);
+    groups.get(p).push(b);
+  });
+  groups.forEach((list,p)=>{
+        const d=document.createElement("details");d.className="dd";
+    const t=document.createElement("summary"),m=document.createElement("div");
+    m.className="dd-menu";
+    const on=p.matches(".tabs")&&list.find(b=>b.classList.contains("on"));
+    t.textContent=p.matches(".tabs")?"Menu: "+(on?on.textContent:"choose"):name(list[0]);
+    p.insertBefore(d,list[0]);
+    list.forEach(b=>m.appendChild(b));
+    d.append(t,m);
+  });
+  relabel();
+}
+document.addEventListener("click",e=>{
+  document.querySelectorAll("details.dd[open]").forEach(d=>{
+    if(!d.contains(e.target)||e.target.closest(".dd-menu button"))d.open=false;
+  });
+});
+load();
+new MutationObserver(build).observe(document.body,{childList:true,subtree:true});
+build();
+})();
+
+let RD=[],seen=null,rdErr="";
+const dist=n=>(S.schools.find(x=>x.name===n)||{}).district||"";
+const place=n=>esc(n||"-")+(dist(n)?" ("+esc(dist(n))+")":"");
+async function loadRD(){
+  const r=await SB.from("hc_redirect").select("*").order("created_at",{ascending:false});
+  RD=r.data||[];rdErr=r.error?r.error.message:"";
+  document.querySelector("#rdc")?.remove();redirects();
+}
+function redirects(){
+  if(!SB||!S.me||S.gate)return;
+  if(seen!==S.deps){seen=S.deps;loadRD();return}
+  const form=S.tab=="deploy";
+  if(!form&&!["home","arrivals","profile","directory"].includes(S.tab)){document.querySelector("#rdc")?.remove();return}
+  const old=document.querySelector("#rdc");
+  if(old&&old.dataset.tab===S.tab)return;
+  old?.remove();
+  if(!form&&!RD.length)return;
+  const c=document.createElement("div");c.id="rdc";c.dataset.tab=S.tab;c.className="card";
+  let h="";
+  if(form){
+    const open=S.deps.filter(d=>d.st!="cancelled"&&depVis(d));
+    const sc=S.schools.filter(x=>inScope(x.province,x.district,x.name));
+    h+='<h2>Redirect a teacher</h2>';
+    if(rdErr)h+='<p class="miss">Redirection is not ready: '+esc(rdErr)+'. Run redirect.sql in Supabase.</p>';
+    else if(open.length&&sc.length)h+='<div class="row"><select id="rt">'+open.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc)||{};return '<option value="'+esc(d.tc)+'">'+esc(d.tc)+" - "+(t.name||"")+" (now "+esc(d.school)+")</option>"}).join("")+'</select><select id="rs">'+sc.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+" - "+esc(x.district)+"</option>").join("")+'</select><input id="rdd" type="date"><input id="rr" placeholder="Reason for redirection"></div><button type="button" id="rgo" class="full">Redirect teacher</button>';
+    else h+='<p class="mut">No deployed teachers in your area to redirect.</p>';
+  }
+  h+='<h2 style="margin-top:14px">Redirections</h2><div class="tbl"><table><tr><th>Teacher</th><th>From</th><th>Redirected to</th><th>Date</th><th>Reason</th><th>By</th></tr>'+(RD.map(x=>{const t=S.teachers.find(t=>t.tc==x.tc)||{};return "<tr><td>"+(t.name||esc(x.tc))+"</td><td>"+place(x.from_school)+"</td><td><b>"+place(x.to_school)+"</b></td><td>"+esc(x.redirected_on)+"</td><td>"+esc(x.reason)+"</td><td>"+esc(x.by_name||"-")+"</td></tr>"}).join("")||'<tr><td colspan="6">No redirections recorded.</td></tr>')+"</table></div>";
+  c.innerHTML=h;
+  document.querySelector("#app").appendChild(c);
+  const b=c.querySelector("#rgo");
+  if(b)b.onclick=async()=>{
+    const v=id=>c.querySelector(id).value.trim();
+    if(!v("#rdd")||!v("#rr"))return alert("Enter the date and the reason.");
+    if(!confirm("Redirect "+v("#rt")+" to "+v("#rs")+"?"))return;
+    b.disabled=true;
+    const r=await rpc("redirect_teacher",{p_tc:v("#rt"),p_school:v("#rs"),p_date:v("#rdd"),p_reason:v("#rr")});
+    if(r.error){b.disabled=false;return alert(r.error)}
+    await load_all();
+  };
+}
+const load_all=()=>window.refresh();
+</script></body></html>
