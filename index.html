@@ -105,7 +105,8 @@ function dash(){
 const r=S.me.r,tabs=[["welcome","Welcome"],["home","Dashboard"]];
 if(r==2)tabs.push(["users","Access"]);
 if(owner())tabs.push(["supers","Superusers"]);
-if((r>=4&&r<=9)||r==1||r==2)tabs.push(["deploy","Deploy"]);
+if(r<=9)tabs.push(["deploy",r==8?"Place teachers":"Placements"]);
+if(r<=11)tabs.push(["teaching","Schools & teaching"]);
 if(r==10||r==11)tabs.push(["receive","Receive"]);
 if(true){const n=todo();tabs.push(["arrivals","Arrivals"+(n?` (${n})`:"")])}
 if(r<=2)tabs.push(["directory","Directory"]);
@@ -157,6 +158,7 @@ return `<div class="card"><h2>${p} Province <span class="mut">· ${sum("govt")+s
 officers(){const L=Object.values(S.pres).sort((a,b)=>onl(b.uid)-onl(a.uid)||new Date(b.last_seen)-new Date(a.last_seen));
 return `<div class="card"><h2>Who is online</h2><div class="row"><span class="t" style="background:var(--ok)">${L.filter(x=>onl(x.uid)).length} online</span><span class="t" style="background:var(--mut)">${L.filter(x=>!onl(x.uid)).length} offline</span></div><p class="mut">Status updates every minute. Offline shows the last time the person was active.</p></div>
 <div class="card"><div class="tbl"><table><tr><th></th><th>Name</th><th>Role</th><th>Status</th></tr>${L.map(x=>`<tr><td>${S.ph[x.uid]?`<img src="${S.ph[x.uid]}" alt="" style="width:36px;height:48px;object-fit:cover;border-radius:6px">`:""}</td><td>${esc(x.name)}</td><td>${ROLES[x.role_id-1]||"-"}</td><td>${pst(x.uid)}</td></tr>`).join("")||"<tr><td>Nobody has signed in yet.</td></tr>"}</table></div></div>`},
+teaching(){return teachingView()},
 staffing(){const m=S.me,ed=m.r==10||m.r==11;
 if(ed&&!m.s)return `<div class="card"><p class="miss">You have no school assigned yet. Ask the Superuser.</p></div>`;
 const nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
@@ -244,8 +246,8 @@ return `<div class="card"><h2>Awaiting approval</h2>${PERR?`<p class="miss">Coul
 <div class="card"><h2>Other users</h2>${O.map(row).join("")||"<p class='mut'>None</p>"}</div>`},
 deploy(){const m=S.me,sc=S.schools.filter(s=>inScope(s.province,s.district,s.name)),O=S.deps.filter(d=>d.st!="cancelled"&&depVis(d));
 const free=S.teachers.filter(t=>!openDep(t.tc));
-return `<div class="card"><h2>Deploy teacher</h2>${m.r>=4&&m.r<=9&&!m.d?"<p class='miss'>Your district has not been assigned yet. Ask the Superuser.</p>":""}${free.length&&sc.length?`<div class="row"><select id="dt">${free.map(t=>`<option value="${esc(t.tc)}">${esc(t.tc)} · ${t.name||"-"}</option>`).join("")}</select><select id="ds">${sc.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("")}</select><input id="dd" type="date"></div><button onclick="deploy()">Deploy</button>`:"<p class='mut'>No undeployed teacher profiles or no schools in your scope.</p>"}</div>
-<div class="card"><h2>Open deployments</h2><div class="tbl"><table><tr><th>Code</th><th>School</th><th>Date</th><th>Status</th><th></th></tr>${O.map(d=>`<tr><td>${esc(d.tc)}</td><td>${esc(d.school)}</td><td>${esc(d.date)}</td><td>${d.st}</td><td><button class="d" onclick="cancelD('${esc(d.tc)}')">Cancel</button></td></tr>`).join("")||"<tr><td>None</td></tr>"}</table></div></div>`},
+return `${m.r!=8?"<div class='card'><p class='mut'>Only the Human Resources Officer places teachers. You can view placements here for transparency.</p></div>":""}<div class="card" ${m.r==8?"":"hidden"}><h2>Deploy teacher</h2>${m.r>=4&&m.r<=9&&!m.d?"<p class='miss'>Your district has not been assigned yet. Ask the Superuser.</p>":""}${free.length&&sc.length?`<div class="row"><select id="dt">${free.map(t=>`<option value="${esc(t.tc)}">${esc(t.tc)} · ${t.name||"-"}</option>`).join("")}</select><select id="ds">${sc.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join("")}</select><input id="dd" type="date"></div><button onclick="deploy()">Deploy</button>`:"<p class='mut'>No undeployed teacher profiles or no schools in your scope.</p>"}</div>
+<div class="card"><h2>Open deployments</h2><div class="tbl"><table><tr><th>Code</th><th>School</th><th>Date</th><th>Status</th><th></th></tr>${O.map(d=>`<tr><td>${esc(d.tc)}</td><td>${esc(d.school)}</td><td>${esc(d.date)}</td><td>${d.st}</td><td>${m.r==8?`<button class="d" onclick="cancelD('${esc(d.tc)}')">Cancel</button>`:""}</td></tr>`).join("")||"<tr><td>None</td></tr>"}</table></div></div>`},
 receive(){const L=S.deps.filter(d=>d.st=="deployed"&&d.school===S.me.s&&(arrOf(d.tc,d.school)||{}).teacher_at);
 return `<div class="card"><h2>Confirm receipt (${esc(S.me.s||"no school assigned")})</h2><div class="warn">I confirm information is true. <label><input type="checkbox" id="ack"> I have read and understood the accountability notice.</label></div>
 ${L.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc);if(!t)return "";return `<div class="row"><b>${t.name||"-"}</b> → ${esc(d.school)} ${status(t)=="incomplete"?`<span class="miss">Incomplete: ${missing(t).length} missing</span>`:`<input type="date" id="dr${esc(d.tc)}"><button onclick="recv('${esc(d.tc)}')">Confirm arrived</button>`}</div>`}).join("")||"<p class='mut'>Nothing pending. A teacher must first confirm on their own portal that they have arrived, then you confirm they are physically at the school.</p>"}</div>`},
@@ -267,7 +269,7 @@ S.teachers=(t.data||[]).map(r=>({...Object.fromEntries(Object.entries(r.data||{}
 S.deps=(d.data||[]).map(r=>({tc:r.tc,school:r.school,date:r.date,st:r.status,by:r.by_name,reported:r.reported}));
 S.audit=(a.data||[]).map(r=>({a:esc(r.action),t:esc(r.details),u:esc(r.officer_name||"-"),ph:esc(r.phone||"-"),at:new Date(r.at).toLocaleString()}));
 S.schools=s.data||[];
-const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[];const cn=await SB.from("hc_school_counts").select("*");S.cnt=cn.data||[];const sf=await SB.from("hc_staffing").select("*");S.stf=sf.data||[];const wf=await SB.from("hc_welfare").select("*");S.wf=wf.data||[];const ar=await SB.from("hc_arrival").select("*");S.arr=ar.data||[];const lv=await SB.from("hc_leave").select("*").order("created_at",{ascending:false});S.lv=lv.data||[];const lt=await SB.from("hc_leave_types").select("*").order("created_at");S.lt=lt.data||[];applyLT();
+const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[];const cn=await SB.from("hc_school_counts").select("*");S.cnt=cn.data||[];const sf=await SB.from("hc_staffing").select("*");S.stf=sf.data||[];const tg=await SB.from("hc_teaching").select("*");S.tg=tg.data||[];S.tgErr=tg.error?tg.error.message:"";const wf=await SB.from("hc_welfare").select("*");S.wf=wf.data||[];const ar=await SB.from("hc_arrival").select("*");S.arr=ar.data||[];const lv=await SB.from("hc_leave").select("*").order("created_at",{ascending:false});S.lv=lv.data||[];const lt=await SB.from("hc_leave_types").select("*").order("created_at");S.lt=lt.data||[];applyLT();
 if(S.me.r==2){const sp=await SB.from("hc_super").select("*");S.sps=sp.data||[];S.sp=S.sps.find(x=>x.uid==S.me.e)||null;const sn=await SB.from("hc_profiles").select("id,full_name,email").eq("role_id",2);S.supn=sn.data||[]}
 const pr=await SB.from("hc_presence").select("*");S.pres=Object.fromEntries((pr.data||[]).map(x=>[x.uid,x]));
 if(S.me.r<=2)await Promise.all(Object.keys(S.pres).filter(u=>!S.ph[u]).map(async u=>{const r=await SB.storage.from("hc-docs").createSignedUrl(u+"/photo",3600);if(r.data)S.ph[u]=r.data.signedUrl}))}
@@ -501,7 +503,7 @@ const tog=document.createElement("button");tog.type="button";tog.className="ren"
 document.body.appendChild(tog);
 const textOf=el=>[...el.childNodes].find(n=>n.nodeType==3&&n.nodeValue.trim());
 function relabel(){
-  document.querySelectorAll("button:not(.ren),summary,label.fileb").forEach(el=>{
+  document.querySelectorAll("button:not(.ren),.dd>summary,label.fileb").forEach(el=>{
     if(el.closest(".pw"))return;
     const n=textOf(el);if(!n)return;
     if(n.o===undefined)n.o=n.nodeValue;
@@ -524,7 +526,7 @@ function toggle(){
 }
 tog.onclick=()=>{editing=!editing;toggle()};
 window.addEventListener("click",async e=>{
-  const el=editing&&e.target.closest("button:not(.ren),summary,label.fileb");
+  const el=editing&&e.target.closest("button:not(.ren),.dd>summary,label.fileb");
   if(!el||el.closest(".pw"))return;
   const n=textOf(el);if(!n)return;
   if(el.tagName=="SUMMARY"){
@@ -615,11 +617,16 @@ async function loadRD(){
   RD=r.data||[];rdErr=r.error?r.error.message:"";
   document.querySelector("#rdc")?.remove();redirects();
 }
+function seesRD(x){
+  if(S.me.r<=2)return true;
+  if(S.teachers.some(t=>t.tc==x.tc&&t.u==S.me.e))return true;
+  return [x.from_school,x.to_school].some(n=>depVis({school:n}));
+}
 function redirects(){
   if(!SB||!S.me||S.gate)return;
   if(seen!==S.deps){seen=S.deps;loadRD();return}
-  const form=S.tab=="deploy";
-  if(!form&&!["home","arrivals","profile","directory"].includes(S.tab)){document.querySelector("#rdc")?.remove();return}
+  const form=S.tab=="deploy"&&S.me.r==8;
+  if(!form&&!["deploy","home","arrivals","profile","directory"].includes(S.tab)){document.querySelector("#rdc")?.remove();return}
   const old=document.querySelector("#rdc");
   if(old&&old.dataset.tab===S.tab)return;
   old?.remove();
@@ -628,13 +635,13 @@ function redirects(){
   let h="";
   if(form){
     const open=S.deps.filter(d=>d.st!="cancelled"&&depVis(d));
-    const sc=S.schools.filter(x=>inScope(x.province,x.district,x.name));
+    const sc=S.schools;
     h+='<h2>Redirect a teacher</h2>';
     if(rdErr)h+='<p class="miss">Redirection is not ready: '+esc(rdErr)+'. Run redirect.sql in Supabase.</p>';
     else if(open.length&&sc.length)h+='<div class="row"><select id="rt">'+open.map(d=>{const t=S.teachers.find(t=>t.tc==d.tc)||{};return '<option value="'+esc(d.tc)+'">'+esc(d.tc)+" - "+(t.name||"")+" (now "+esc(d.school)+")</option>"}).join("")+'</select><select id="rs">'+sc.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+" - "+esc(x.district)+"</option>").join("")+'</select><input id="rdd" type="date"><input id="rr" placeholder="Reason for redirection"></div><button type="button" id="rgo" class="full">Redirect teacher</button>';
     else h+='<p class="mut">No deployed teachers in your area to redirect.</p>';
   }
-  h+='<h2 style="margin-top:14px">Redirections</h2><div class="tbl"><table><tr><th>Teacher</th><th>From</th><th>Redirected to</th><th>Date</th><th>Reason</th><th>By</th></tr>'+(RD.map(x=>{const t=S.teachers.find(t=>t.tc==x.tc)||{};return "<tr><td>"+(t.name||esc(x.tc))+"</td><td>"+place(x.from_school)+"</td><td><b>"+place(x.to_school)+"</b></td><td>"+esc(x.redirected_on)+"</td><td>"+esc(x.reason)+"</td><td>"+esc(x.by_name||"-")+"</td></tr>"}).join("")||'<tr><td colspan="6">No redirections recorded.</td></tr>')+"</table></div>";
+  h+='<h2 style="margin-top:14px">Redirections</h2><div class="tbl"><table><tr><th>Teacher</th><th>From</th><th>Redirected to</th><th>Date</th><th>Reason</th><th>By</th></tr>'+(RD.filter(seesRD).map(x=>{const t=S.teachers.find(t=>t.tc==x.tc)||{};return "<tr><td>"+(t.name||esc(x.tc))+"</td><td>"+place(x.from_school)+"</td><td><b>"+place(x.to_school)+"</b></td><td>"+esc(x.redirected_on)+"</td><td>"+esc(x.reason)+"</td><td>"+esc(x.by_name||"-")+"</td></tr>"}).join("")||'<tr><td colspan="6">No redirections recorded.</td></tr>')+"</table></div>";
   c.innerHTML=h;
   document.querySelector("#app").appendChild(c);
   const b=c.querySelector("#rgo");
@@ -685,4 +692,33 @@ const logoBtns=[["Change logo",()=>pick.click()],["Use coat of arms",()=>saveLog
 });
 showLogo("");loadLogo();
 if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")setTimeout(loadLogo,0)});
+
+function teachingView(){
+  const m=S.me,head=m.r==10||m.r==11,g=S.tg||[];
+  const warn=S.tgErr?'<p class="miss">Run roles.sql in Supabase: '+esc(S.tgErr)+"</p>":"";
+  const here=name=>S.deps.filter(d=>d.st=="received"&&d.school===name).map(d=>S.teachers.find(t=>t.tc==d.tc)).filter(Boolean);
+  const rec=tc=>g.find(x=>x.tc==tc)||{};
+  const table=(list,edit)=>'<div class="tbl"><table><tr><th>Teacher</th><th>Periods per week</th><th>Subjects</th><th>Qualifications</th>'+(edit?"<th></th>":"")+"</tr>"+(list.map(t=>{
+    const x=rec(t.tc),id=esc(t.tc);
+    const cell=(k,v,type)=>edit?'<td><input data-k="'+k+'" type="'+type+'" min="0" max="60" value="'+esc(v??"")+'"></td>':"<td>"+esc(v??"-")+"</td>";
+    return '<tr data-tc="'+id+'"><td>'+(t.name||id)+"</td>"+cell("periods",x.periods,"number")+cell("subjects",x.subjects,"text")+cell("qualifications",x.qualifications,"text")+(edit?'<td><button type="button" class="ren" onclick="saveTeaching(this)">Save</button></td>':"")+"</tr>";
+  }).join("")||'<tr><td colspan="5">No confirmed teachers yet.</td></tr>')+"</table></div>";
+  if(head)return '<div class="card"><h2>Teaching details - '+esc(m.s||"no school assigned")+"</h2>"+warn+'<p class="mut">Enter each teacher\'s weekly periods, subjects and qualifications, then save that row.</p>'+table(here(m.s),true)+"</div>";
+  const all=S.schools.filter(x=>inScope(x.province,x.district,x.name));
+  const used=all.map(x=>({...x,list:here(x.name)})).filter(x=>x.list.length);
+  const total=used.reduce((n,x)=>n+x.list.length,0);
+  return '<div class="card"><h2>Schools and teaching</h2>'+warn+"<p><b>"+total+"</b> confirmed teachers in <b>"+used.length+"</b> schools. "+(all.length-used.length)+" schools have no confirmed teacher.</p></div>"+[...new Set(used.map(x=>x.province))].sort().map(pv=>{const L=used.filter(x=>x.province===pv);return '<h2>'+esc(pv)+" Province: "+L.length+" schools, "+L.reduce((n,x)=>n+x.list.length,0)+" teachers</h2>"+L.sort((a,b)=>a.district.localeCompare(b.district)).map(x=>'<details class="card"><summary><b>'+esc(x.name)+"</b> - "+esc(x.district)+", "+esc(x.province)+": "+x.list.length+" teachers, "+x.list.reduce((n,t)=>n+(+rec(t.tc).periods||0),0)+" periods per week</summary>"+table(x.list,false)+"</details>").join("")}).join("");
+}
+async function saveTeaching(b){
+  const tr=b.closest("tr"),v=k=>tr.querySelector('[data-k="'+k+'"]').value.trim();
+  const n=Number(v("periods"));
+  if(!v("periods")||!Number.isInteger(n)||n<0||n>60||!v("subjects")||!v("qualifications"))return alert("Enter periods (0 to 60), subjects and qualifications.");
+  const row={tc:tr.dataset.tc,school:S.me.s,periods:n,subjects:v("subjects"),qualifications:v("qualifications"),updated_by:S.me.e,updated_at:new Date().toISOString()};
+  b.disabled=true;
+  const{error}=await SB.from("hc_teaching").upsert(row);
+  b.disabled=false;
+  if(error)return alert("Could not save: "+error.message);
+  S.tg=[...(S.tg||[]).filter(x=>x.tc!=row.tc),row];
+  b.textContent="Saved";
+}
 </script></body></html>
