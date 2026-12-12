@@ -484,8 +484,9 @@ details.dd[open]>summary::after{content:" \25B4"}
 header{z-index:30}
 .tabs:empty{display:none}
 details.main{position:relative}
+header .brand{margin-right:auto}
 details.main>summary{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3)}
-details.main>.dd-menu{position:absolute;right:0;top:100%;width:270px;max-width:88vw;max-height:70vh;overflow-y:auto;z-index:40;gap:2px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+details.main>.dd-menu{position:absolute;left:0;top:100%;width:270px;max-width:88vw;max-height:70vh;overflow-y:auto;z-index:40;gap:2px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.35)}
 details.main .dd-menu h4{margin:8px 10px 4px;font-size:12px;color:var(--mut);font-weight:600}
 details.main .dd-menu h4:not(:first-child){border-top:1px solid var(--bd);padding-top:10px}
 details.main .dd-menu button,details.main .dd-menu .fileb{display:block;flex:none;background:none;color:var(--tx);box-shadow:none;border:0;border-radius:8px;padding:9px 10px;font-weight:500;font-size:14px;text-align:left}
@@ -550,12 +551,15 @@ function name(b){
 }
 function mainMenu(){
   const who=document.querySelector("#who");
-  if(!S.me||!who)return;
-  let d=who.querySelector("details.main");
+  const head=document.querySelector("header");
+  let d=head.querySelector("details.main");
+  if(d&&(!S.me||d.owner!==who.firstElementChild)){d.remove();d=null}
+  if(!S.me||!who.firstElementChild)return;
   if(!d){
     d=document.createElement("details");d.className="dd main";
     d.innerHTML='<summary>Menu</summary><div class="dd-menu"></div>';
-    who.appendChild(d);
+    d.owner=who.firstElementChild;
+    head.prepend(d);
   }
   const m=d.lastChild;
   const add=(title,els)=>{
