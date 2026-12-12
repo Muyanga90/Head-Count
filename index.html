@@ -573,6 +573,7 @@ function mainMenu(){
   const bar=[...document.querySelectorAll("#app .row")].find(r=>r.querySelector('button[onclick*="S.editW"],button[onclick*="saveW"]'));
   if(bar)add("Welcome page",[...bar.querySelectorAll("button,label.fileb")]);
   add("Account",[...who.children].filter(e=>e.tagName=="BUTTON"));
+  if(can("can_welcome")&&logoBtns[0].parentElement!==m)add("Logo",logoBtns);
   if(tog.parentElement!==m)m.appendChild(tog);
 }
 function build(){
@@ -648,4 +649,40 @@ function redirects(){
   };
 }
 const load_all=()=>window.refresh();
+
+const ARMS="https://commons.wikimedia.org/wiki/Special:FilePath/Coat_of_arms_of_Zambia.svg?width=200";
+function showLogo(src){
+  const box=document.querySelector(".brand i"),img=new Image();
+  img.alt="Coat of arms or logo";img.style.cssText="width:100%;height:100%;object-fit:contain";
+  img.onerror=()=>{box.textContent="\u{1F3EB}"};
+  img.src=src||ARMS;box.style.cssText="width:48px;height:52px;background:#fff;padding:3px";
+  box.replaceChildren(img);
+}
+async function loadLogo(){
+  if(!SB)return;
+  const r=await SB.from("hc_site").select("v").eq("k","logo").maybeSingle();
+  if(r.data?.v?.src)showLogo(r.data.v.src);
+}
+async function saveLogo(src){
+  const{error}=await SB.from("hc_site").upsert({k:"logo",v:{src},updated_at:new Date().toISOString()});
+  if(error)return alert("Could not save the logo: "+error.message);
+  showLogo(src);
+}
+const pick=document.createElement("input");pick.type="file";pick.accept="image/png,image/jpeg,image/svg+xml,image/webp";
+pick.onchange=()=>{
+  const f=pick.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const k=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    saveLogo(c.toDataURL("image/png"));URL.revokeObjectURL(url);pick.value="";
+  };
+  im.onerror=()=>alert("That file could not be read as a picture.");
+  im.src=url;
+};
+const logoBtns=[["Change logo",()=>pick.click()],["Use coat of arms",()=>saveLogo("")]].map(([t,fn])=>{
+  const b=document.createElement("button");b.type="button";b.className="ren";b.textContent=t;b.onclick=fn;return b;
+});
+showLogo("");loadLogo();
+if(SB)SB.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")setTimeout(loadLogo,0)});
 </script></body></html>
