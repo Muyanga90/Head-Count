@@ -583,10 +583,11 @@ function mainMenu(){
   if(bar)add("Welcome page",[...bar.querySelectorAll("button,label.fileb")]);
   add("Account",[...who.children].filter(e=>e.tagName=="BUTTON"));
   if(can("can_welcome")&&logoBtns[0].parentElement!==m)add("Logo",logoBtns);
+  if((S.me.r==1||S.me.r==2)&&mtBtns[0].parentElement!==m)add("System status",mtBtns);
   if(tog.parentElement!==m)m.appendChild(tog);
 }
 function build(){
-  toggle();mainMenu();redirects();relabel();
+  paintStatus();toggle();mainMenu();redirects();relabel();
   const groups=new Map();
   document.querySelectorAll("button,label.fileb").forEach(b=>{
     if(b.matches(skip)||b.closest(".dd,.pw"))return;
@@ -820,4 +821,43 @@ async function mfa(){
     box.textContent="Verified for this session.";
   };
 }
+
+var MODE="",staffIn=false;
+const MSG={update:"Updates in progress",maintenance:"System under maintenance",problem:"The system is having a problem"};
+var cover=document.createElement("div");
+cover.style.cssText="position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:linear-gradient(135deg,#07372a,#0f7a52);color:#fff";
+cover.innerHTML='<h1 style="font:700 30px Fraunces,Georgia,serif;margin:0 0 10px"></h1><p>We sincerely apologise for the inconvenience caused.</p><button type="button" class="ren">Try again</button><button type="button" class="ren" style="background:none;text-decoration:underline">Administrator sign in</button>';
+var flag=document.createElement("div");
+flag.style.cssText="display:none;text-align:center;padding:8px;background:#e48a2b;color:#2a1500;font-weight:700";
+document.body.prepend(cover,flag);
+cover.children[2].onclick=()=>checkStatus();
+cover.children[3].onclick=()=>{staffIn=true;paintStatus()};
+function paintStatus(){
+  if(!flag)return;
+  const admin=S.me&&(S.me.r==1||S.me.r==2);
+  const block=!!MODE&&!admin&&!(staffIn&&!S.me);
+  const d=block?"flex":"none",f=MODE&&admin?"block":"none",t=MSG[MODE]||"";
+  if(cover.style.display!==d)cover.style.display=d;
+  if(flag.style.display!==f)flag.style.display=f;
+  if(cover.firstChild.textContent!==t)cover.firstChild.textContent=t;
+  const n=t+": other users cannot use the system now.";
+  if(flag.textContent!==n)flag.textContent=n;
+}
+async function checkStatus(){
+  if(!SB){MODE="problem";return paintStatus()}
+  const r=await rpc("hc_maintenance");
+  if(!r.error)MODE=r.data||"";
+  else if(/fetch|network|load failed/i.test(r.error))MODE="problem";
+  paintStatus();
+}
+async function setStatus(mode){
+  if(!confirm(mode?'Show "'+MSG[mode]+'" to all other users?':"Open the system to everyone again?"))return;
+  const r=await rpc("hc_set_maintenance",{p_mode:mode});
+  if(r.error)return alert(r.error);
+  MODE=mode;paintStatus();
+}
+const mtBtns=[["Show: updates in progress","update"],["Show: under maintenance","maintenance"],["Bring system back",""]].map(([t,mode])=>{
+  const b=document.createElement("button");b.type="button";b.className="ren";b.textContent=t;b.onclick=()=>setStatus(mode);return b;
+});
+checkStatus();setInterval(checkStatus,60000);
 </script></body></html>
