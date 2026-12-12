@@ -45,6 +45,8 @@ button{background:var(--pri);color:#fff;border:0;cursor:pointer;font-weight:600;
 </style></head><body>
 <header><div class="brand"><i>🏫</i><div>Head Count System<small>Ministry of Education · Zambia</small></div></div><span id="who" class="me"></span></header>
 <main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SUPABASE_URL="https://azuygkdoglaeysrgbkgg.supabase.co";
@@ -117,6 +119,7 @@ if(r<=11)tabs.push(["staffing","Staffing & leave"]);
 if(r<=11)tabs.push(["welfare","Deceased & medical"]);
 if(r<=11)tabs.push(["review","Review"]);
 if(r>=11||r==2)tabs.push(["profile","Profile"]);
+tabs.push(["letters","Letters & postings"]);
 tabs.push(["pwd","Password"],["audit","Audit"]);
 if(!tabs.some(t=>t[0]==S.tab))S.tab="home";
 return `<nav class="tabs">${tabs.map(t=>`<button class="${S.tab==t[0]?"on":""}" onclick="S.tab='${t[0]}';render();if(S.me.r==2&&['users','home'].includes(S.tab))loadPend()">${t[1]}</button>`).join("")}</nav>`+VIEWS[S.tab]()}
@@ -159,6 +162,7 @@ officers(){const L=Object.values(S.pres).sort((a,b)=>onl(b.uid)-onl(a.uid)||new 
 return `<div class="card"><h2>Who is online</h2><div class="row"><span class="t" style="background:var(--ok)">${L.filter(x=>onl(x.uid)).length} online</span><span class="t" style="background:var(--mut)">${L.filter(x=>!onl(x.uid)).length} offline</span></div><p class="mut">Status updates every minute. Offline shows the last time the person was active.</p></div>
 <div class="card"><div class="tbl"><table><tr><th></th><th>Name</th><th>Role</th><th>Status</th></tr>${L.map(x=>`<tr><td>${S.ph[x.uid]?`<img src="${S.ph[x.uid]}" alt="" style="width:36px;height:48px;object-fit:cover;border-radius:6px">`:""}</td><td>${esc(x.name)}</td><td>${ROLES[x.role_id-1]||"-"}</td><td>${pst(x.uid)}</td></tr>`).join("")||"<tr><td>Nobody has signed in yet.</td></tr>"}</table></div></div>`},
 teaching(){return teachingView()},
+letters(){return lettersView()},
 staffing(){const m=S.me,ed=m.r==10||m.r==11;
 if(ed&&!m.s)return `<div class="card"><p class="miss">You have no school assigned yet. Ask the Superuser.</p></div>`;
 const nm=tc=>(S.teachers.find(t=>t.tc==tc)||{}).name||esc(tc);
@@ -269,7 +273,7 @@ S.teachers=(t.data||[]).map(r=>({...Object.fromEntries(Object.entries(r.data||{}
 S.deps=(d.data||[]).map(r=>({tc:r.tc,school:r.school,date:r.date,st:r.status,by:r.by_name,reported:r.reported}));
 S.audit=(a.data||[]).map(r=>({a:esc(r.action),t:esc(r.details),u:esc(r.officer_name||"-"),ph:esc(r.phone||"-"),at:new Date(r.at).toLocaleString()}));
 S.schools=s.data||[];
-const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[];const cn=await SB.from("hc_school_counts").select("*");S.cnt=cn.data||[];const sf=await SB.from("hc_staffing").select("*");S.stf=sf.data||[];const tg=await SB.from("hc_teaching").select("*");S.tg=tg.data||[];S.tgErr=tg.error?tg.error.message:"";const wf=await SB.from("hc_welfare").select("*");S.wf=wf.data||[];const ar=await SB.from("hc_arrival").select("*");S.arr=ar.data||[];const lv=await SB.from("hc_leave").select("*").order("created_at",{ascending:false});S.lv=lv.data||[];const lt=await SB.from("hc_leave_types").select("*").order("created_at");S.lt=lt.data||[];applyLT();
+const w=await SB.from("hc_site").select("v").eq("k","welcome").maybeSingle();S.site={...DEF,...((w.data&&w.data.v)||{})};const ak=await SB.from("hc_ack").select("*");S.ack=ak.data||[];const cn=await SB.from("hc_school_counts").select("*");S.cnt=cn.data||[];const sf=await SB.from("hc_staffing").select("*");S.stf=sf.data||[];const tg=await SB.from("hc_teaching").select("*");S.tg=tg.data||[];S.tgErr=tg.error?tg.error.message:"";const po=await SB.from("hc_posting").select("*").order("name");S.post=po.data||[];S.poErr=po.error?po.error.message:"";const sg=await SB.from("hc_signatory").select("*").eq("uid",S.me.e).maybeSingle();S.sig=sg.data||{};const wf=await SB.from("hc_welfare").select("*");S.wf=wf.data||[];const ar=await SB.from("hc_arrival").select("*");S.arr=ar.data||[];const lv=await SB.from("hc_leave").select("*").order("created_at",{ascending:false});S.lv=lv.data||[];const lt=await SB.from("hc_leave_types").select("*").order("created_at");S.lt=lt.data||[];applyLT();
 if(S.me.r==2){const sp=await SB.from("hc_super").select("*");S.sps=sp.data||[];S.sp=S.sps.find(x=>x.uid==S.me.e)||null;const sn=await SB.from("hc_profiles").select("id,full_name,email").eq("role_id",2);S.supn=sn.data||[]}
 const pr=await SB.from("hc_presence").select("*");S.pres=Object.fromEntries((pr.data||[]).map(x=>[x.uid,x]));
 if(S.me.r<=2)await Promise.all(Object.keys(S.pres).filter(u=>!S.ph[u]).map(async u=>{const r=await SB.storage.from("hc-docs").createSignedUrl(u+"/photo",3600);if(r.data)S.ph[u]=r.data.signedUrl}))}
@@ -720,5 +724,97 @@ async function saveTeaching(b){
   if(error)return alert("Could not save: "+error.message);
   S.tg=[...(S.tg||[]).filter(x=>x.tc!=row.tc),row];
   b.textContent="Saved";
+}
+
+const btn=(label,call)=>'<button type="button" class="ren" onclick="'+call+'">'+label+"</button>";
+function lettersView(){
+  const m=S.me,L=S.post||[];let h="";
+  if(S.poErr)h+='<div class="card"><p class="miss">Run letters.sql in Supabase: '+esc(S.poErr)+"</p></div>";
+  if(m.r==1||m.r==3){
+    const col=m.r==1?"name, nrc, email, province":"nrc, district";
+    h+='<div class="card"><h2>My signature and stamp</h2><div class="row"><input id="sg_t" placeholder="Official title" value="'+esc(S.sig?.title||"")+'"><label>Signature <input id="sg_s" type="file" accept="image/png,image/jpeg"></label><label>Official stamp <input id="sg_k" type="file" accept="image/png,image/jpeg"></label></div>'+btn("Save signature and stamp","saveSig()")+"</div>";
+    h+='<div class="card"><h2>'+(m.r==1?"Appoint and post to provinces":"Send teachers to districts")+'</h2><p class="mut">Upload a PDF, CSV or Excel file with the columns: '+col+'. Letters are signed, stamped and dated when you upload. Two-step verification is required.</p><div class="row"><input id="up" type="file" accept=".pdf,.csv,.xlsx,.xls">'+btn("Read the list","sendList()")+'</div><div id="pv"></div></div>';
+  }
+  if(m.r<=9)h+='<div class="card"><h2>Two-step verification</h2><p class="mut">Use an authenticator app to protect your account.</p><div id="mfa">'+btn("Set up or verify","mfa()")+"</div></div>";
+  h+='<div class="card"><h2>Postings and letters</h2><div class="tbl"><table><tr><th>Teacher</th><th>NRC</th><th>Province</th><th>District</th><th>Letters</th></tr>'+(L.map((x,i)=>"<tr><td>"+esc(x.name)+"</td><td>"+esc(x.nrc)+"</td><td>"+esc(x.province)+"</td><td>"+esc(x.district||"Awaiting province")+"</td><td>"+(m.r<=4||m.r>=10?btn("Appointment letter","letter("+i+",'appoint')")+(x.intro?" "+btn("Introductory letter","letter("+i+",'intro')"):""):"-")+"</td></tr>").join("")||'<tr><td colspan="5">No postings yet.</td></tr>')+"</table></div></div>";
+  return h;
+}
+const readImg=id=>new Promise(res=>{const f=$(id).files[0];if(!f)return res(null);const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(f)});
+async function saveSig(){
+  const row={uid:S.me.e,title:V("sg_t"),signature:await readImg("#sg_s")||S.sig?.signature,stamp:await readImg("#sg_k")||S.sig?.stamp};
+  if(!row.title||!row.signature||!row.stamp)return alert("Add your title, signature and stamp.");
+  if((row.signature+row.stamp).length>700000)return alert("Use smaller pictures (under 250 KB each).");
+  const{error}=await SB.from("hc_signatory").upsert(row);
+  if(error)return alert(error.message);
+  S.sig=row;alert("Saved.");
+}
+async function pdfRows(f){
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,lines=[];
+  for(let i=1;i<=doc.numPages;i++){
+    const items=(await (await doc.getPage(i)).getTextContent()).items,byY=new Map();
+    items.filter(t=>t.str.trim()).forEach(t=>{const y=Math.round(t.transform[5]/3);if(!byY.has(y))byY.set(y,[]);byY.get(y).push(t)});
+    [...byY].sort((a,b)=>b[0]-a[0]).forEach(([,l])=>lines.push(l.sort((a,b)=>a.transform[4]-b.transform[4]).map(t=>t.str.trim()).join(" ")));
+  }
+  if(!lines.length)throw new Error("No text found. A scanned picture cannot be read.");
+  const min=S.me.r==1,places=(min?Object.keys(ZAM):[...(ZAM[S.me.pr]||[])]).sort((a,b)=>b.length-a.length),out=[],bad=[];
+  for(const line of lines){
+    const nrc=(line.match(/\d{6}\s?\/\s?\d{2}\s?\/\s?\d/)||[])[0];if(!nrc)continue;
+    const email=(line.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)||[])[0];
+    let rest=line.replace(nrc," ").replace(email||"\0"," ");
+    const place=places.find(x=>new RegExp("(^|\\s)"+x+"(?=\\s|$)","i").test(rest));
+    if(place)rest=rest.replace(new RegExp(place+"(?!.*"+place+")","i")," ");
+    const name=rest.replace(/^\s*\d+[.)]?\s/,"").replace(/\s+/g," ").trim();
+    if(!place||(min&&(!email||!name))){bad.push(line);continue}
+    const id=nrc.replace(/\s/g,"");
+    out.push(min?{name,nrc:id,email,province:place}:{nrc:id,district:place});
+  }
+  if(bad.length)throw new Error("These lines are incomplete:\n"+bad.slice(0,5).join("\n"));
+  return out;
+}
+async function sendList(){
+  const f=$("#up").files[0];if(!f)return alert("Choose a PDF, CSV or Excel file.");
+  let rows;
+  try{
+    if(/\.pdf$/i.test(f.name))rows=await pdfRows(f);
+    else{
+      const wb=XLSX.read(await f.arrayBuffer(),{raw:true});
+      rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:"",raw:false}).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k.trim().toLowerCase(),String(v).trim()])));
+    }
+  }catch(e){return alert(e.message)}
+  if(!rows.length)return alert("No teachers found in that file.");
+  const cols=S.me.r==1?["name","nrc","email","province"]:["nrc","district"];
+  $("#pv").innerHTML="<p><b>"+rows.length+" teachers found.</b> Check every row before signing.</p><div class='tbl'><table><tr>"+cols.map(c=>"<th>"+c+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+cols.map(c=>"<td>"+esc(r[c])+"</td>").join("")+"</tr>").join("")+"</table></div>"+btn("Sign and send","");
+  $("#pv button").onclick=async e=>{
+    e.target.disabled=true;
+    const r=await rpc(S.me.r==1?"hc_post":"hc_send",{p_rows:rows});
+    if(r.error){e.target.disabled=false;return alert("Nothing was sent. "+r.error)}
+    alert(r.data+" teachers sent.");await refresh();
+  };
+}
+function letter(i,kind){
+  const x=S.post[i],l=x[kind];if(!l)return;
+  const pic=u=>/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(u||"")?'<img src="'+u+'" style="max-height:90px;max-width:200px;margin-right:30px">':"";
+  const body=kind=="appoint"?["Letter of appointment","Dear "+esc(x.name)+" (NRC "+esc(x.nrc)+"),","You have been appointed as a teacher and posted to "+esc(x.province)+" Province. Report to the Provincial Education Officer."]:["Letter of introduction","To: The District Education Board Secretary, "+esc(x.district),"This introduces "+esc(x.name)+" (NRC "+esc(x.nrc)+"), posted to your district from "+esc(x.province)+" Province. Please receive the teacher."];
+  const w=window.open("","_blank");if(!w)return alert("Allow pop-ups to open the letter.");
+  w.document.write('<title>'+body[0]+'</title><body style="font:15px/1.6 Georgia,serif;max-width:680px;margin:40px auto;padding:0 20px"><h3 style="text-align:center">REPUBLIC OF ZAMBIA<br>MINISTRY OF EDUCATION</h3><p>Ref: HC/'+x.id+"/"+kind+"<br>Date: "+esc(new Date(l.signed_at).toLocaleDateString("en-GB"))+"</p><p>"+body[1]+"</p><h4>"+body[0]+"</h4><p>"+body[2]+"</p><p>"+pic(l.signature)+pic(l.stamp)+"</p><p>"+esc(l.signer)+"<br>"+esc(l.title)+"</p>");
+  w.document.close();setTimeout(()=>w.print(),300);
+}
+async function mfa(){
+  const box=$("#mfa"),{data,error}=await SB.auth.mfa.listFactors();
+  if(error)return alert(error.message);
+  let id=data.totp.find(f=>f.status=="verified")?.id,qr="";
+  if(!id){
+    for(const f of data.all.filter(f=>f.status!="verified"))await SB.auth.mfa.unenroll({factorId:f.id});
+    const e=await SB.auth.mfa.enroll({factorType:"totp"});
+    if(e.error)return alert(e.error.message);
+    id=e.data.id;qr='<p>Scan with your authenticator app:</p><img alt="QR code" width="180" style="background:#fff" src="'+esc(e.data.totp.qr_code)+'">';
+  }
+  box.innerHTML=qr+'<div class="row"><input id="code" inputmode="numeric" placeholder="6-digit code">'+btn("Verify","")+"</div>";
+  box.querySelector("button").onclick=async()=>{
+    const r=await SB.auth.mfa.challengeAndVerify({factorId:id,code:V("code")});
+    if(r.error)return alert(r.error.message);
+    box.textContent="Verified for this session.";
+  };
 }
 </script></body></html>
